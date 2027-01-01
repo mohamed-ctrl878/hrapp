@@ -6,7 +6,8 @@ import { emitTo } from '../../lib/realtime.js';
 export type NotificationType = 
   | 'DEVICE_OFFLINE' | 'DEVICE_ONLINE'
   | 'LEAVE_REQUESTED' | 'LEAVE_APPROVED' | 'LEAVE_REJECTED' | 'LEAVE_CANCELLED'
-  | 'PERMISSION_REQUESTED' | 'PERMISSION_APPROVED' | 'PERMISSION_REJECTED' | 'PERMISSION_CANCELLED';
+  | 'PERMISSION_REQUESTED' | 'PERMISSION_APPROVED' | 'PERMISSION_REJECTED' | 'PERMISSION_CANCELLED'
+  | 'PENALTY_REQUESTED' | 'PENALTY_APPROVED' | 'PENALTY_CANCELLED';
 
 const ids = async (where: Prisma.UserWhereInput) => (await prisma.user.findMany({ where: { AND: [{ isActive: true }, where] }, select: { id: true } })).map((u) => u.id);
 

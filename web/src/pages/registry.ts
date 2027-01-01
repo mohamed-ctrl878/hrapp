@@ -1,4 +1,4 @@
-import { Building2, CalendarClock, CalendarOff, Fingerprint, History, type LucideIcon, Router, Settings, UserCog, UserRound, Users } from 'lucide-react';
+import { Building2, CalendarClock, CalendarOff, Fingerprint, Gavel, History, type LucideIcon, Router, Settings, UserCog, UserRound, Users } from 'lucide-react';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
 import { type Scope, useAuth } from '../auth/AuthContext';
 
@@ -23,6 +23,7 @@ export const PAGES: PageDef[] = [
   { path: '/me', label: 'employees.myProfile', permission: 'employees.read', scopes: ['self'], icon: UserRound, component: EmployeeProfile },
   { path: '/attendance', label: 'attendance.title', permission: 'attendance.read', scopes: STAFF, icon: Fingerprint, component: lazy(() => import('./Attendance')) },
   { path: '/leaves', label: 'leaves.title', permission: 'leaves.read', icon: CalendarOff, component: lazy(() => import('./Leaves')) },
+  { path: '/penalties', label: 'penalties.mine', permission: 'penalties.read', icon: Gavel, component: lazy(() => import('./Penalties')) },
   { path: '/shifts', label: 'shifts.title', permission: 'shifts.read', scopes: STAFF, icon: CalendarClock, component: lazy(() => import('./Shifts')) },
   { path: '/organization', label: 'org.title', permission: 'org.read', icon: Building2, component: lazy(() => import('./Organization')) },
   { path: '/devices', label: 'devices.title', permission: 'devices.read', icon: Router, component: lazy(() => import('./Devices')) },

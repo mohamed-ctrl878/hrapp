@@ -12,3 +12,6 @@ export const moneySchema = z.number().min(0).max(99_999_999).multipleOf(0.01);
 
 /** A calendar date, YYYY-MM-DD, stored as UTC midnight. */
 export const dateSchema = z.iso.date().transform((d) => new Date(`${d}T00:00:00.000Z`));
+
+/** A payroll month, YYYY-MM, stored as its first day. */
+export const monthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM').transform((m) => new Date(`${m}-01T00:00:00.000Z`));
