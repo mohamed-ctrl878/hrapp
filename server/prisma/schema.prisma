@@ -35,8 +35,8 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  branch        Branch?        @relation(fields: [branchId], references: [id])
-  employee      Employee?      @relation(fields: [employeeId], references: [id])
+  branch        Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employee      Employee?      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   refreshTokens RefreshToken[]
 }
 
@@ -91,6 +91,8 @@ model Branch {
   departments Department[]
   users       User[]
   employees   Employee[]
+  shifts      Shift[]
+  holidays    Holiday[]
 }
 
 model Department {
@@ -101,8 +103,9 @@ model Department {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branch    Branch     @relation(fields: [branchId], references: [id])
+  branch    Branch               @relation(fields: [branchId], references: [id])
   employees Employee[]
+  schedules ScheduleAssignment[]
 
   @@unique([branchId, name])
 }
@@ -163,12 +166,13 @@ model Employee {
   updatedAt       DateTime       @updatedAt
 
   branch     Branch             @relation(fields: [branchId], references: [id])
-  department Department?        @relation(fields: [departmentId], references: [id])
-  position   Position?          @relation(fields: [positionId], references: [id])
-  grade      Grade?             @relation(fields: [gradeId], references: [id])
-  manager    Employee?          @relation("Manager", fields: [managerId], references: [id])
+  department Department?        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  position   Position?          @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  grade      Grade?             @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  manager    Employee?          @relation("Manager", fields: [managerId], references: [id], onDelete: Restrict)
   reports    Employee[]         @relation("Manager")
   documents  EmployeeDocument[]
+  schedules  ScheduleAssignment[]
   user       User?
 
   @@unique([branchId, deviceUserId])
@@ -197,4 +201,72 @@ model EmployeeDocument {
   employee Employee @relation(fields: [employeeId], references: [id])
 
   @@index([employeeId])
+}
+
+model Shift {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// Null means every branch can use it.
+  branchId     String?  @db.Uuid
+  name         String
+  nameEn       String?
+  /// HH:mm in the branch's zone. An end before the start crosses midnight.
+  startTime    String
+  endTime      String
+  graceMinutes Int      @default(0)
+  breakMinutes Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  branch Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  steps  ScheduleStep[]
+}
+
+/// Gives a shift pattern to one employee or a whole department. An employee's own
+/// assignment beats the department's, and a later start date beats an earlier one.
+model ScheduleAssignment {
+  id           String    @id @default(uuid()) @db.Uuid
+  employeeId   String?   @db.Uuid
+  departmentId String?   @db.Uuid
+  startDate    DateTime  @db.Date
+  endDate      DateTime? @db.Date
+  /// Weekly days off, 0 = Sunday.
+  offDays      Int[]
+  createdAt    DateTime  @default(now())
+
+  employee   Employee?      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  department Department?    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  steps      ScheduleStep[]
+
+  @@index([employeeId, startDate])
+  @@index([departmentId, startDate])
+}
+
+/// The steps repeat in order from the assignment's start date. One step is a fixed shift.
+model ScheduleStep {
+  id           String  @id @default(uuid()) @db.Uuid
+  assignmentId String  @db.Uuid
+  order        Int
+  /// Null means rest days.
+  shiftId      String? @db.Uuid
+  days         Int
+
+  assignment ScheduleAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  shift      Shift?             @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentId, order])
+}
+
+model Holiday {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// Null means every branch.
+  branchId  String?  @db.Uuid
+  name      String
+  nameEn    String?
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([startDate, endDate])
 }
