@@ -48,7 +48,7 @@ const LeaveList = () => {
         { name: 'endDate', label: t('common.to'), type: 'date', required: true },
         { name: 'reason', label: t('common.reason'), type: 'textarea' },
       ]}
-      rowActions={(l) => <DecisionButtons path="/leaves" row={l} permission="leaves.approve" />} />
+      rowActions={(l) => <DecisionButtons path="/leaves" row={l} permission="leaves.approve" canWithdraw />} />
   );
 };
 
@@ -71,7 +71,7 @@ const PermissionList = () => {
         { name: 'toTime', label: t('common.to'), type: 'time', required: true, hint: t('leaves.permissionHint') },
         { name: 'reason', label: t('common.reason'), type: 'textarea' },
       ]}
-      rowActions={(p) => <DecisionButtons path="/permissions" row={p} permission="leaves.approve" />} />
+      rowActions={(p) => <DecisionButtons path="/permissions" row={p} permission="leaves.approve" canWithdraw />} />
   );
 };
 

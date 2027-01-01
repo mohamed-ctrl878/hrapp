@@ -15,7 +15,11 @@ export const RequestStatus = ({ status }: { status: string }) => {
 };
 
 /** Approve, reject, and cancel buttons for any request that follows the approval flow. */
-export const DecisionButtons = ({ path, row, permission }: { path: string; row: { id: string; status: string; employee: { id: string } }; permission: string }) => {
+export const DecisionButtons = ({ path, row, permission, canWithdraw = false }: {
+  path: string; row: { id: string; status: string; employee: { id: string } }; permission: string;
+  /** Whether the employee concerned may take a pending request back. */
+  canWithdraw?: boolean;
+}) => {
   const { t } = useTranslation();
   const { user, can } = useAuth();
   const client = useQueryClient();
@@ -37,7 +41,7 @@ export const DecisionButtons = ({ path, row, permission }: { path: string; row: 
           <Button onClick={() => setRejecting(true)}><X size={16} />{t('common.reject')}</Button>
         </>
       )}
-      {((pending && own) || (row.status === 'APPROVED' && canDecide)) && (
+      {((pending && own && canWithdraw) || (row.status === 'APPROVED' && canDecide)) && (
         <Button variant="ghost" aria-label={t('leaves.cancel')} title={t('leaves.cancel')} onClick={() => quick('cancel', t('leaves.cancelled'))}><Undo2 size={16} /></Button>
       )}
       {rejecting && (
