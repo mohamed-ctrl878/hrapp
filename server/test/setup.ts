@@ -1,0 +1,16 @@
+import { afterAll, beforeAll } from 'vitest';
+import { urlFor, workerDb } from './db.js';
+
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL = urlFor(workerDb(process.env.VITEST_POOL_ID ?? '1'));
+delete process.env.REDIS_URL;
+
+const { prisma } = await import('../src/lib/prisma.js');
+
+beforeAll(async () => {
+  const tables = await prisma.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
+});
+
+afterAll(() => prisma.$disconnect());
