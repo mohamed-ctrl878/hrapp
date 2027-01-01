@@ -93,6 +93,7 @@ model Branch {
   employees   Employee[]
   shifts      Shift[]
   holidays    Holiday[]
+  devices     Device[]
 }
 
 model Department {
@@ -281,18 +282,58 @@ enum PunchSource {
 
 /// Raw evidence. Attendance days are calculated from these and can be rebuilt at any time.
 model AttendancePunch {
-  id          String      @id @default(uuid()) @db.Uuid
-  employeeId  String      @db.Uuid
-  timestamp   DateTime    @db.Timestamptz(3)
-  source      PunchSource
+  id           String      @id @default(uuid()) @db.Uuid
+  /// Null until a device number is linked to an employee.
+  employeeId   String?     @db.Uuid
+  deviceId     String?     @db.Uuid
+  deviceUserId String?
+  timestamp    DateTime    @db.Timestamptz(3)
+  source       PunchSource
   /// Required for manual entries.
-  reason      String?
-  createdById String?     @db.Uuid
-  createdAt   DateTime    @default(now())
+  reason       String?
+  createdById  String?     @db.Uuid
+  createdAt    DateTime    @default(now())
 
-  employee Employee @relation(fields: [employeeId], references: [id])
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  device   Device?   @relation(fields: [deviceId], references: [id], onDelete: Restrict)
 
+  /// Makes re-reading a device harmless.
+  @@unique([deviceId, deviceUserId, timestamp])
   @@index([employeeId, timestamp])
+}
+
+model Device {
+  id              String    @id @default(uuid()) @db.Uuid
+  branchId        String    @db.Uuid
+  name            String
+  ip              String
+  port            Int       @default(4370)
+  serialNumber    String?   @unique
+  isActive        Boolean   @default(true)
+  isOnline        Boolean   @default(false)
+  lastSeenAt      DateTime?
+  lastSyncAt      DateTime?
+  lastError       String?
+  /// Set by "sync now", cleared when the sync service finishes a full read.
+  syncRequestedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  branch  Branch            @relation(fields: [branchId], references: [id])
+  punches AttendancePunch[]
+
+  @@unique([ip, port])
+}
+
+/// Credentials for the sync service. They can write punches and nothing else.
+model ApiKey {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  prefix     String
+  keyHash    String    @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
 }
 
 enum AttendanceStatus {
