@@ -97,6 +97,7 @@ model Branch {
   devices     Device[]
   payslips    Payslip[]
   rules       PenaltyRule[]
+  rewards     AttendanceReward[]
 }
 
 model Department {
@@ -111,6 +112,7 @@ model Department {
   employees Employee[]
   schedules ScheduleAssignment[]
   rules     PenaltyRule[]
+  rewards   AttendanceReward[]
 
   @@unique([branchId, name])
 }
@@ -668,6 +670,30 @@ model SalaryComponent {
   employee Employee @relation(fields: [employeeId], references: [id])
 
   @@index([employeeId])
+}
+
+/// A bonus for a month of good attendance. Someone who meets several gets the largest one.
+model AttendanceReward {
+  id            String        @id @default(uuid()) @db.Uuid
+  name          String        @unique
+  nameEn        String?
+  /// DAYS or FIXED.
+  method        PenaltyMethod
+  value         Decimal       @db.Decimal(10, 2)
+  /// Most days of lateness or early departure allowed.
+  maxLateDays   Int           @default(0)
+  maxAbsentDays Int           @default(0)
+  /// Null means leave does not matter.
+  maxLeaveDays  Int?
+  /// Null means every branch.
+  branchId      String?       @db.Uuid
+  departmentId  String?       @db.Uuid
+  startMonth    DateTime      @db.Date
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+
+  branch     Branch?     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
 }
 
 enum PayrollStatus {

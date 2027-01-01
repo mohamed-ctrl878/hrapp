@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { AttendanceStatus, Prisma } from '@prisma/client';
 import { config } from '../../config.js';
 import { daysBetween, todayIn } from '../../lib/dates.js';
 import { conflict, notFound } from '../../lib/errors.js';
@@ -57,6 +57,9 @@ const computeMonth = async (db: Db, month: Date) => {
     }
   }
 
+  // Nobody has earned a month's reward before the month is over.
+  const rewards = todayIn(config.DEFAULT_TIMEZONE) > end ? await db.attendanceReward.findMany({ where: { isActive: true, startMonth: { lte: month } }, orderBy: { createdAt: 'asc' } }) : [];
+
   const payslips: Computed[] = [];
   const withoutSalary: { id: string; code: string; name: string; nameEn: string | null }[] = [];
   for (const e of employees) {
@@ -70,11 +73,18 @@ const computeMonth = async (db: Db, month: Date) => {
     const first = e.hireDate > month ? e.hireDate : month;
     const last = e.terminationDate && e.terminationDate < end ? e.terminationDate : end;
     const baseSalary = salary.baseSalary.toNumber();
+    const employedDays = daysBetween(first, last) + 1;
+    const daysWith = (...statuses: AttendanceStatus[]) => count((d) => statuses.includes(d.status));
+    const earned = rewards.filter((r) =>
+      employedDays === end.getUTCDate() && daysWith('PRESENT', 'LATE', 'EARLY_LEAVE') > 0
+      && (!r.branchId || r.branchId === e.branchId) && (!r.departmentId || r.departmentId === e.departmentId)
+      && daysWith('LATE', 'EARLY_LEAVE') <= r.maxLateDays && daysWith('ABSENT') <= r.maxAbsentDays
+      && (r.maxLeaveDays === null || daysWith('LEAVE') <= r.maxLeaveDays));
     const result = calculatePay(
       {
         baseSalary,
         daysInMonth: end.getUTCDate(),
-        employedDays: daysBetween(first, last) + 1,
+        employedDays,
         components: e.components.map((c) => ({ ...c, amount: c.amount.toNumber() })),
         attendance: {
           absentDays: count((d) => d.status === 'ABSENT') - (covered.get(e.id)?.absent ?? 0),
@@ -83,6 +93,7 @@ const computeMonth = async (db: Db, month: Date) => {
           overtimeMinutes: mine.reduce((n, d) => n + (d._sum.overtimeMinutes ?? 0), 0),
         },
         penalties: e.penalties.map((p) => ({ id: p.id, name: p.penaltyType.name, nameEn: p.penaltyType.nameEn, method: p.method, value: p.value.toNumber() })),
+        rewards: earned.map((r) => ({ ...r, value: r.value.toNumber() })),
         installments: e.advances
           .flatMap((a) => a.schedule)
           .sort((a, b) => a.month.getTime() - b.month.getTime() || a.id.localeCompare(b.id))

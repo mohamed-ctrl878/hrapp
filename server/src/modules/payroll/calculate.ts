@@ -25,6 +25,8 @@ export interface PayInput {
   components: { type: ComponentType; name: string; nameEn: string | null; amount: number }[];
   attendance: { absentDays: number; unpaidLeaveDays: number; lateMinutes: number; overtimeMinutes: number };
   penalties: { id: string; name: string; nameEn: string | null; method: PenaltyMethod; value: number }[];
+  /** Attendance rewards this person has earned. Only the largest is paid. */
+  rewards: { name: string; nameEn: string | null; method: PenaltyMethod; value: number }[];
   installments: { id: string; amount: number }[];
 }
 
@@ -51,6 +53,8 @@ export const calculatePay = (input: PayInput, rules: Settings): PayResult => {
     // An incentive is a decision about the month. An allowance follows the days worked.
     add(c.type as LineKind, c.type === 'ALLOWANCE' ? c.amount * share : c.amount, { label: c.name, labelEn: c.nameEn });
   }
+  const [reward] = input.rewards.map((r) => ({ ...r, amount: r.method === 'DAYS' ? r.value * daily : r.value })).sort((a, b) => b.amount - a.amount);
+  if (reward) add('INCENTIVE', reward.amount, { label: reward.name, labelEn: reward.nameEn });
   const { absentDays, unpaidLeaveDays, lateMinutes, overtimeMinutes } = input.attendance;
   add('OVERTIME', overtimeMinutes * perMinute * rules.overtimeRate, { quantity: overtimeMinutes });
 

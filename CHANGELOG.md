@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.0
+Attendance rewards: a bonus, in days or money, for a whole month within set limits on lateness, absence, and leave.
+
 ## 1.3.0
 Penalty rules: lateness, early departure, absence, and missing check-outs become penalties by themselves, with steps that escalate on repeats, in days or money, with or without approval, and in place of or on top of the usual deduction. A rule can be tried on any month first. The deduction for lost minutes can be scaled or switched off.
 

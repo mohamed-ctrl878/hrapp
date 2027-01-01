@@ -6,7 +6,7 @@ const rules = settingsSchema.parse({}); // 30 days, 8 hours, overtime × 1.5
 const pay = (o: Partial<PayInput> = {}, r = rules) =>
   calculatePay(
     {
-      baseSalary: 9000, daysInMonth: 30, employedDays: 30, components: [], penalties: [], installments: [], ...o,
+      baseSalary: 9000, daysInMonth: 30, employedDays: 30, components: [], penalties: [], rewards: [], installments: [], ...o,
       attendance: { absentDays: 0, unpaidLeaveDays: 0, lateMinutes: 0, overtimeMinutes: 0, ...o.attendance },
     },
     r,
@@ -33,6 +33,11 @@ describe('calculatePay', () => {
   it('prorates base and allowances for part of a month, but not incentives', () => {
     const r = pay({ employedDays: 10, components: [{ type: 'ALLOWANCE', name: 'a', nameEn: null, amount: 300 }, { type: 'INCENTIVE', name: 'b', nameEn: null, amount: 300 }] });
     expect([amount(r, 'BASE'), amount(r, 'ALLOWANCE'), amount(r, 'INCENTIVE')]).toEqual([3000, 100, 300]);
+  });
+
+  it('pays the largest attendance reward only', () => {
+    const r = pay({ rewards: [{ name: 'a', nameEn: null, method: 'FIXED', value: 250 }, { name: 'b', nameEn: null, method: 'DAYS', value: 1 }] });
+    expect(r.lines.filter((l) => l.kind === 'INCENTIVE')).toEqual([{ kind: 'INCENTIVE', amount: 300, label: 'b', labelEn: null }]);
   });
 
   it('never pays below zero, and says how much was left over', () =>

@@ -9,6 +9,7 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { idParam } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { dateSchema, monthSchema, nameSchema } from '../../lib/schemas.js';
+import { assertDepartment } from '../../lib/scope.js';
 import { authorize } from '../../middleware/auth.js';
 import { monthEnd } from '../payroll/service.js';
 import { applyRules, previewRule, type Rule, ruleInclude } from './rules.js';
@@ -64,10 +65,7 @@ export const penaltyRuleRoutes = () => {
       const kept = new Set((before as Rule | undefined)?.steps.map((s) => s.penaltyTypeId));
       const types = await prisma.penaltyType.findMany({ where: { id: { in: ids } } });
       if (!ids.every((id) => types.some((t) => t.id === id && (t.isActive || kept.has(id))))) throw badRequest('PENALTY_TYPE_UNAVAILABLE', 'This penalty type is not available');
-      if (rule.departmentId) {
-        const department = await prisma.department.findUnique({ where: { id: rule.departmentId } });
-        if (!department || department.branchId !== rule.branchId) throw badRequest('DEPARTMENT_MISMATCH', 'The department belongs to another branch');
-      }
+      await assertDepartment(rule);
     },
   }));
   return router;
