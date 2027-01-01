@@ -1,4 +1,4 @@
-import { Building2, History, type LucideIcon, Settings, UserCog, UserRound, Users } from 'lucide-react';
+import { Building2, CalendarClock, History, type LucideIcon, Settings, UserCog, UserRound, Users } from 'lucide-react';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
 import { type Scope, useAuth } from '../auth/AuthContext';
 
@@ -21,6 +21,7 @@ const STAFF: Scope[] = ['all', 'branch'];
 export const PAGES: PageDef[] = [
   { path: '/employees', label: 'employees.title', permission: 'employees.read', scopes: STAFF, icon: Users, component: lazy(() => import('./Employees')), detail: EmployeeProfile },
   { path: '/me', label: 'employees.myProfile', permission: 'employees.read', scopes: ['self'], icon: UserRound, component: EmployeeProfile },
+  { path: '/shifts', label: 'shifts.title', permission: 'shifts.read', scopes: STAFF, icon: CalendarClock, component: lazy(() => import('./Shifts')) },
   { path: '/organization', label: 'org.title', permission: 'org.read', icon: Building2, component: lazy(() => import('./Organization')) },
   { path: '/users', label: 'users.title', permission: 'users.manage', icon: UserCog, component: lazy(() => import('./Users')) },
   { path: '/settings', label: 'settings.title', permission: 'settings.manage', icon: Settings, component: lazy(() => import('./Settings')) },

@@ -12,6 +12,7 @@ import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { employeeRoutes } from './modules/employees/routes.js';
 import { branchLookup, branchRoutes, departmentRoutes, gradeRoutes, positionRoutes } from './modules/organization/routes.js';
+import { holidayRoutes, scheduleRoutes, shiftRoutes } from './modules/schedules/routes.js';
 import { settingsRoutes } from './modules/settings/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 
@@ -43,6 +44,9 @@ export const createApp = () => {
   api.use('/positions', positionRoutes());
   api.use('/grades', gradeRoutes());
   api.use('/employees', employeeRoutes());
+  api.use('/shifts', shiftRoutes());
+  api.use('/schedules', scheduleRoutes());
+  api.use('/holidays', holidayRoutes());
 
   app.use('/api/v1', api);
   app.use(notFoundHandler);

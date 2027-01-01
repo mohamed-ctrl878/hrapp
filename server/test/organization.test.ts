@@ -1,7 +1,7 @@
 import type { Branch, User } from '@prisma/client';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
-import { as, createBranch, createUser, unique } from './helpers.js';
+import { as, createBranch, createEmployee, createUser, unique } from './helpers.js';
 
 let hr: User, manager: User, admin: User, employee: User, mine: Branch, other: Branch;
 beforeAll(async () => {
@@ -64,6 +64,12 @@ describe('departments', () => {
 });
 
 describe('positions and grades', () => {
+  it('cannot be deleted while an employee holds them', async () => {
+    const position = await prisma.position.create({ data: { name: unique() } });
+    await createEmployee({ positionId: position.id });
+    await as(hr).delete(`/positions/${position.id}`).expect(409);
+  });
+
   it('searches positions', async () => {
     await as(hr).post('/positions', { name: 'محاسب', nameEn: 'Accountant' }).expect(201);
     expect((await as(hr).get('/positions?search=account')).body.data).toHaveLength(1);
