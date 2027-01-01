@@ -173,6 +173,8 @@ model Employee {
   reports    Employee[]         @relation("Manager")
   documents  EmployeeDocument[]
   schedules  ScheduleAssignment[]
+  punches    AttendancePunch[]
+  days       AttendanceDay[]
   user       User?
 
   @@unique([branchId, deviceUserId])
@@ -217,8 +219,9 @@ model Shift {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  branch Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  steps  ScheduleStep[]
+  branch         Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  steps          ScheduleStep[]
+  attendanceDays AttendanceDay[]
 }
 
 /// Gives a shift pattern to one employee or a whole department. An employee's own
@@ -269,4 +272,59 @@ model Holiday {
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@index([startDate, endDate])
+}
+
+enum PunchSource {
+  DEVICE
+  MANUAL
+}
+
+/// Raw evidence. Attendance days are calculated from these and can be rebuilt at any time.
+model AttendancePunch {
+  id          String      @id @default(uuid()) @db.Uuid
+  employeeId  String      @db.Uuid
+  timestamp   DateTime    @db.Timestamptz(3)
+  source      PunchSource
+  /// Required for manual entries.
+  reason      String?
+  createdById String?     @db.Uuid
+  createdAt   DateTime    @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, timestamp])
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  EARLY_LEAVE
+  ABSENT
+  LEAVE
+  HOLIDAY
+  DAY_OFF
+}
+
+model AttendanceDay {
+  id                String           @id @default(uuid()) @db.Uuid
+  employeeId        String           @db.Uuid
+  date              DateTime         @db.Date
+  status            AttendanceStatus
+  shiftId           String?          @db.Uuid
+  scheduledStart    DateTime?        @db.Timestamptz(3)
+  scheduledEnd      DateTime?        @db.Timestamptz(3)
+  checkIn           DateTime?        @db.Timestamptz(3)
+  checkOut          DateTime?        @db.Timestamptz(3)
+  workedMinutes     Int              @default(0)
+  lateMinutes       Int              @default(0)
+  earlyLeaveMinutes Int              @default(0)
+  overtimeMinutes   Int              @default(0)
+  missingCheckOut   Boolean          @default(false)
+  unpaidLeave       Boolean          @default(false)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  shift    Shift?   @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, date])
+  @@index([date, status])
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { EmployeeAttendance } from '../components/EmployeeAttendance';
 import { EntityForm } from '../components/form';
 import { SchedulePlan } from '../components/SchedulePlan';
 import { type TabDef, Tabs } from '../components/Tabs';
@@ -83,6 +84,7 @@ export const useProfileTabs = (e: Employee): TabDef[] => {
   const { t } = useTranslation();
   return [
     { id: 'details', label: t('employees.details'), content: () => <Details e={e} /> },
+    { id: 'attendance', label: t('attendance.title'), content: () => <EmployeeAttendance employeeId={e.id} /> },
     { id: 'schedule', label: t('shifts.schedule'), content: () => <SchedulePlan employeeId={e.id} /> },
     { id: 'documents', label: t('employees.documents'), content: () => <Documents employeeId={e.id} /> },
   ];

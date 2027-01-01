@@ -17,7 +17,7 @@ interface Delegate {
   update(args: object): Promise<Row>;
   delete(args: object): Promise<Row>;
 }
-type Row = { id: string } & Record<string, unknown>;
+export type Row = { id: string } & Record<string, unknown>;
 
 interface CrudOptions<S extends z.ZodRawShape, Q extends z.ZodRawShape> {
   entity: string;
@@ -34,7 +34,9 @@ interface CrudOptions<S extends z.ZodRawShape, Q extends z.ZodRawShape> {
   /** Limits rows to what this request may reach. Applies to reads and writes. */
   scope?: (req: Request) => object;
   /** Checks the full record: the stored values with the changes applied. */
-  check?: (record: z.infer<z.ZodObject<S>>, req: Request) => void | Promise<void>;
+  check?: (record: z.infer<z.ZodObject<S>>, req: Request, before?: Row) => void | Promise<void>;
+  /** Runs after a committed write, with the stored values before and after. */
+  after?: (before: Row | null, after: Row | null) => Promise<void>;
   present?: (row: Row, req: Request) => unknown;
 }
 
@@ -78,18 +80,20 @@ export const crudRoutes = <S extends z.ZodRawShape, Q extends z.ZodRawShape = Re
       await audit(tx, req, { action: 'CREATE', entity: o.entity, entityId: created.id, after: created });
       return created;
     });
+    await o.after?.(null, row);
     res.status(201).json({ data: present(row, req) });
   });
 
   router.put('/:id', authorize(o.write), async (req, res) => {
     const before = await find(req);
     const data = partial.parse(req.body);
-    await o.check?.({ ...before, ...data } as z.infer<z.ZodObject<S>>, req);
+    await o.check?.({ ...before, ...data } as z.infer<z.ZodObject<S>>, req, before);
     const row = await prisma.$transaction(async (tx) => {
       const updated = await model(tx).update({ where: { id: before.id }, data, include: o.include });
       await audit(tx, req, { action: 'UPDATE', entity: o.entity, entityId: before.id, before, after: updated });
       return updated;
     });
+    await o.after?.(before, row);
     res.json({ data: present(row, req) });
   });
 
@@ -99,6 +103,7 @@ export const crudRoutes = <S extends z.ZodRawShape, Q extends z.ZodRawShape = Re
       await model(tx).delete({ where: { id: before.id } });
       await audit(tx, req, { action: 'DELETE', entity: o.entity, entityId: before.id, before });
     });
+    await o.after?.(before, null);
     res.status(204).end();
   });
 

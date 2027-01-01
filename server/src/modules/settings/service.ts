@@ -8,6 +8,8 @@ export const settingsSchema = z.object({
   payrollDaysPerMonth: z.number().int().min(20).max(31).default(30),
   workHoursPerDay: z.number().min(1).max(24).default(8),
   overtimeRate: z.number().min(0).max(5).default(1.5),
+  /** Overtime shorter than this is ignored. */
+  overtimeThresholdMinutes: z.number().int().min(0).max(240).default(30),
   /** Days of pay lost for each day of absence without leave. */
   absenceDeductionDays: z.number().min(0).max(5).default(1),
 });
