@@ -1,0 +1,85 @@
+import { createServer, type Server, type Socket } from 'node:net';
+import type { AddressInfo } from 'node:net';
+
+const CMD = { CONNECT: 1000, EXIT: 1001, PREPARE: 1500, DATA: 1501, FREE: 1502, REQUEST: 1503, READY: 1504, OK: 2000 };
+const SESSION = 0x1234;
+
+export interface Punch { user: string; time: string }
+
+const encodeTime = (s: string) => {
+  const [y, mo, d, h, mi, se] = s.split(/[-T:]/).map(Number) as [number, number, number, number, number, number];
+  return ((((y - 2000) * 12 + (mo - 1)) * 31 + (d - 1)) * 24 + h) * 3600 + mi * 60 + se;
+};
+const record = (p: Punch, i: number) => {
+  const b = Buffer.alloc(40);
+  b.writeUInt16LE(i % 65535, 0);
+  b.write(p.user, 2, 9, 'ascii');
+  b.writeUInt32LE(encodeTime(p.time), 27);
+  return b;
+};
+const frame = (command: number, data = Buffer.alloc(0)) => {
+  const b = Buffer.alloc(16 + data.length);
+  Buffer.from([0x50, 0x50, 0x82, 0x7d]).copy(b);
+  b.writeUInt32LE(8 + data.length, 4);
+  b.writeUInt16LE(command, 8);
+  b.writeUInt16LE(SESSION, 12);
+  data.copy(b, 16);
+  return b;
+};
+
+/** Speaks the ZKTeco TCP protocol, so the real client library can be tested without a device. */
+export class FakeDevice {
+  /** Accepts connections but never answers a request for records. */
+  silent = false;
+  reads = 0;
+  private server: Server;
+  private sockets = new Set<Socket>();
+
+  constructor(public punches: Punch[]) {
+    this.server = createServer((socket) => {
+      this.sockets.add(socket);
+      socket.on('close', () => this.sockets.delete(socket)).on('error', () => undefined);
+      let pending = Buffer.alloc(0);
+      socket.on('data', (chunk) => {
+        pending = Buffer.concat([pending, chunk]);
+        while (pending.length >= 8 && pending.length >= 8 + pending.readUInt32LE(4)) {
+          const size = 8 + pending.readUInt32LE(4);
+          const message = pending.subarray(8, size);
+          pending = pending.subarray(size);
+          this.answer(socket, message.readUInt16LE(0), message.subarray(8));
+        }
+      });
+    });
+  }
+
+  private answer(socket: Socket, command: number, data: Buffer) {
+    const body = Buffer.concat(this.punches.map(record));
+    const size = Buffer.alloc(4);
+    size.writeUInt32LE(body.length);
+    const all = Buffer.concat([size, body]);
+    if (command === CMD.REQUEST) {
+      if (this.silent) return;
+      this.reads += 1;
+      if (all.length < 1000) return void socket.write(frame(CMD.DATA, all));
+      const info = Buffer.alloc(9);
+      info.writeUInt32LE(all.length, 1);
+      return void socket.write(frame(CMD.OK, info));
+    }
+    if (command === CMD.READY) {
+      const start = data.readUInt32LE(0);
+      const length = data.readUInt32LE(4);
+      // Two messages in one write, the way a network may join them.
+      return void socket.write(Buffer.concat([frame(CMD.PREPARE, Buffer.alloc(8)), frame(CMD.DATA, all.subarray(start, start + length))]));
+    }
+    socket.write(frame(CMD.OK));
+  }
+
+  async start() {
+    await new Promise<void>((r) => this.server.listen(0, '127.0.0.1', r));
+    return (this.server.address() as AddressInfo).port;
+  }
+  stop() {
+    for (const s of this.sockets) s.destroy();
+    return new Promise<void>((r) => this.server.close(() => r()));
+  }
+}
