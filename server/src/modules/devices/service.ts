@@ -5,6 +5,7 @@ import { config } from '../../config.js';
 import { conflict, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { recomputePunches } from '../attendance/service.js';
+import { notify, usersWithRole } from '../notifications/service.js';
 
 export const punchBatchSchema = z.object({
   deviceId: z.uuid(),
@@ -17,6 +18,10 @@ export const punchBatchSchema = z.object({
   punches: z.array(z.object({ deviceUserId: z.string().min(1).max(20), timestamp: z.iso.datetime({ local: true, offset: false }) })).max(1000).default([]),
 });
 export type PunchBatch = z.infer<typeof punchBatchSchema>;
+
+/** Called only when the status changes, so a dead device sends one notification and not one per poll. */
+const announce = async (type: 'DEVICE_OFFLINE' | 'DEVICE_ONLINE', d: { id: string; name: string }) =>
+  notify(await usersWithRole('HR_MANAGER', 'SYSTEM_ADMIN'), type, { deviceId: d.id, device: d.name });
 
 /** Device clocks drift a little. Anything further ahead is a wrong clock. */
 const CLOCK_TOLERANCE_MS = 10 * 60_000;
@@ -60,6 +65,9 @@ export const receivePunches = async (batch: PunchBatch) => {
       ...(batch.fullSyncDone && { syncRequestedAt: null }),
     },
   });
+  if (device.isOnline && !batch.reachable) await announce('DEVICE_OFFLINE', device);
+  // A first contact is not a recovery.
+  if (!device.isOnline && batch.reachable && device.lastSeenAt) await announce('DEVICE_ONLINE', device);
   await recomputePunches(inserted);
 
   return {
@@ -86,8 +94,10 @@ export const attachUnmatched = async (e: Pick<Employee, 'id' | 'branchId' | 'dev
 /** Returns the devices that just went offline. */
 export const markSilentDevicesOffline = async (now = new Date()) => {
   const cutoff = new Date(now.getTime() - config.DEVICE_OFFLINE_MINUTES * 60_000);
-  return prisma.device.updateManyAndReturn({
+  const gone = await prisma.device.updateManyAndReturn({
     where: { isOnline: true, lastSeenAt: { lt: cutoff } },
     data: { isOnline: false, lastError: 'No contact from the sync service' },
   });
+  for (const d of gone) await announce('DEVICE_OFFLINE', d);
+  return gone;
 };
