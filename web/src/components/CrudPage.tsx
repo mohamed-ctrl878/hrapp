@@ -3,7 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, fetchEnvelope, query } from '../lib/api';
-import { EntityForm, type FieldDef, type Values } from './form';
+import { EntityForm, type FieldDef, SelectControl, type Values } from './form';
 import { Button, type Column, DataTable, ErrorNote, Modal, PageHeader, Pagination, useErrorText, useToast } from './ui';
 
 export interface CrudProps<T extends { id: string }> {
@@ -33,18 +33,12 @@ export const FilterBar = ({ fields, values, onChange }: { fields: FieldDef[]; va
 
 const FilterControl = ({ f, values, onChange }: { f: FieldDef; values: Record<string, string>; onChange: (v: Record<string, string>) => void }) => {
   const { t } = useTranslation();
-  const path = typeof f.source?.path === 'function' ? f.source.path(values) : f.source?.path;
-  const { data } = useQuery({ queryKey: ['options', path], queryFn: () => api.get<{ id: string }[]>(path!), enabled: Boolean(path) });
-  const options = f.source ? (path ? (data ?? []) : []).map((r) => ({ value: r.id, label: f.source!.label(r as never) })) : (f.options ?? []);
   const set = (v: string) => onChange({ ...values, [f.name]: v, ...Object.fromEntries((f.clears ?? []).map((c) => [c, ''])) });
   return (
     <label className="filter">
       <span>{f.label}</span>
       {f.type === 'select' ? (
-        <select value={values[f.name] ?? ''} onChange={(e) => set(e.target.value)}>
-          {!f.required && <option value="">{t('common.all')}</option>}
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <SelectControl f={f} values={values} value={values[f.name] ?? ''} onChange={set} emptyLabel={f.required ? undefined : t('common.all')} />
       ) : (
         <input type={f.type ?? 'text'} value={values[f.name] ?? ''} onChange={(e) => set(e.target.value)} />
       )}

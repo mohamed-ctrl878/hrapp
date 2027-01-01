@@ -17,4 +17,4 @@ export const departmentSource = {
   label: (r: Named) => localName(r),
 };
 
-export const employeeSource = { path: '/employees?pageSize=100', label: (e: Named & { code: string }) => `${localName(e)} · ${e.code}` };
+export const employeeSource = { path: '/employees?pageSize=100', label: (e: Named & { code: string }) => `${localName(e)} · ${e.code}`, search: { one: (id: string) => `/employees/${id}` } };
