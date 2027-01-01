@@ -7,6 +7,7 @@ import { notifications } from './notifications';
 import { organization } from './organization';
 import { payroll } from './payroll';
 import { dashboard } from './dashboard';
+import { reports } from './reports';
 import { penalties } from './penalties';
 import { schedules } from './schedules';
 
@@ -22,7 +23,7 @@ const merge = (...trees: Tree[]): Tree =>
     return out;
   }, {});
 
-const all = [core, organization, employees, schedules, attendance, devices, notifications, leaves, penalties, payroll, dashboard];
+const all = [core, organization, employees, schedules, attendance, devices, notifications, leaves, penalties, payroll, dashboard, reports];
 
 export const ar = merge(...all.map((s) => s.ar as Tree));
 export const en = merge(...all.map((s) => s.en as Tree));
