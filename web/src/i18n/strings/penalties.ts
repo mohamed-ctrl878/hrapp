@@ -15,10 +15,15 @@ export const penalties = defineStrings(
       apply: 'تطبيق الآن', applied: 'جزاءات جديدة: {{created}}، معدّلة: {{updated}}، ملغاة: {{withdrawn}}', preview: 'تجربة القاعدة', previewIntro: 'ما كانت ستفعله هذه القاعدة وحدها في هذا الشهر. لا يُحفظ شيء.', occurrence: 'المرة', minutes: 'الدقائق',
       summary: 'المخالفات: {{count}}، الموظفون: {{employees}}، الأيام المخصومة: {{days}}، المبالغ الثابتة: {{amount}}',
     },
+    rewards: {
+      title: 'حوافز الانتظام', add: 'حافز جديد', intro: 'يُضاف الحافز إلى المرتب عند احتساب شهر منتهٍ لمن عمل الشهر كاملًا ولم يتجاوز الحدود. من يستحق أكثر من حافز يحصل على الأعلى قيمة فقط.', method: 'طريقة الحساب', value: 'قيمة الحافز',
+      maxLateDays: 'أقصى أيام تأخير أو انصراف مبكر', maxAbsentDays: 'أقصى أيام غياب', maxLeaveDays: 'أقصى أيام إجازة', leaveHint: 'اتركه فارغًا إذا كانت الإجازة لا تؤثر', startMonth: 'يبدأ من شهر', limits: 'الشروط', summary: 'تأخير: {{late}}، غياب: {{absent}}، إجازة: {{leave}}', anyLeave: 'لا تؤثر',
+    },
     settings: { latenessDeductionRate: 'معامل خصم دقائق التأخير والانصراف المبكر (0 = بدون خصم)', penaltyRuleDelayHours: 'مهلة تصحيح الحضور قبل تطبيق لائحة الجزاءات (ساعة)' },
     enums: {
       penaltyMethod: { WARNING: 'إنذار بدون خصم', DAYS: 'خصم أيام', FIXED: 'مبلغ ثابت' },
       violation: { LATE: 'تأخير', EARLY_LEAVE: 'انصراف مبكر', ABSENCE: 'غياب بدون إجازة', MISSING_CHECK_OUT: 'عدم تسجيل الانصراف' },
+      rewardMethod: { DAYS: 'أجر أيام', FIXED: 'مبلغ ثابت' },
       repeatPeriod: { MONTH: 'يبدأ من جديد كل شهر', YEAR: 'يبدأ من جديد كل سنة' },
     },
     notifications: { types: { PENALTY_RULES_PENDING: 'جزاءات من اللائحة تنتظر الاعتماد. العدد: {{count}}', PENALTY_REQUESTED: 'جزاء ينتظر الاعتماد على {{employee}} بتاريخ {{date}}', PENALTY_APPROVED: 'سُجّل عليك جزاء «{{type}}» بتاريخ {{date}}', PENALTY_CANCELLED: 'أُلغي جزاء «{{type}}» بتاريخ {{date}}' } },
@@ -41,10 +46,15 @@ export const penalties = defineStrings(
       apply: 'Apply now', applied: 'New penalties: {{created}}, changed: {{updated}}, withdrawn: {{withdrawn}}', preview: 'Try the rule', previewIntro: 'What this rule alone would have done in this month. Nothing is saved.', occurrence: 'Time no.', minutes: 'Minutes',
       summary: 'Violations: {{count}}, employees: {{employees}}, days deducted: {{days}}, fixed amounts: {{amount}}',
     },
+    rewards: {
+      title: 'Attendance rewards', add: 'New reward', intro: 'The reward is added to pay when an ended month is calculated, for people who worked the whole month and stayed within the limits. Someone who earns several gets the largest only.', method: 'Calculated as', value: 'Reward value',
+      maxLateDays: 'Most days late or left early', maxAbsentDays: 'Most days absent', maxLeaveDays: 'Most days on leave', leaveHint: 'Leave empty if leave does not matter', startMonth: 'Starts in', limits: 'Limits', summary: 'late: {{late}}, absent: {{absent}}, leave: {{leave}}', anyLeave: 'does not matter',
+    },
     settings: { latenessDeductionRate: 'Multiplier for lateness and early departure deductions (0 = none)', penaltyRuleDelayHours: 'Time to correct attendance before penalty rules apply (hours)' },
     enums: {
       penaltyMethod: { WARNING: 'Warning, no deduction', DAYS: 'Days of pay', FIXED: 'Fixed amount' },
       violation: { LATE: 'Lateness', EARLY_LEAVE: 'Early departure', ABSENCE: 'Absence without leave', MISSING_CHECK_OUT: 'No check-out' },
+      rewardMethod: { DAYS: 'Days of pay', FIXED: 'Fixed amount' },
       repeatPeriod: { MONTH: 'Starts again every month', YEAR: 'Starts again every year' },
     },
     notifications: { types: { PENALTY_RULES_PENDING: 'Penalties from the rules need approval. Count: {{count}}', PENALTY_REQUESTED: 'A penalty for {{employee}} on {{date}} needs approval', PENALTY_APPROVED: 'You received a penalty, “{{type}}”, dated {{date}}', PENALTY_CANCELLED: 'The penalty “{{type}}” dated {{date}} was cancelled' } },

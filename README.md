@@ -76,6 +76,7 @@ Nobody decides their own requests except HR. The exact rules are in `server/src/
 - A penalty approved after its month was locked is deducted the next month.
 - Lateness and early departure are charged by the minute, times a multiplier under Settings. Zero switches this off.
 - HR can set penalty rules (Penalties → Penalty rules) that turn attendance violations into penalties. Each rule says whether its penalty replaces the usual deduction for that time or comes on top of it. Rules run every ten minutes, and once more when an ended month is calculated.
+- Attendance rewards (same page) add a bonus for a whole month within limits on lateness, absence, and leave. Only the largest one earned is paid.
 - A rule's penalty is withdrawn if attendance is corrected. One that a person rejected or cancelled never comes back, and its day is charged in the usual way.
 - An installment that the remaining pay cannot cover waits for a later month. Net pay never goes below zero; what was left over is shown on the payslip.
 - Locking a month is final. It freezes the payslips and that month's attendance.

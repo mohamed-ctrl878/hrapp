@@ -8,6 +8,7 @@ import { DecisionButtons, REQUEST_STATUSES, RequestStatus } from '../components/
 import { EntityForm } from '../components/form';
 import { type PenaltyEffect, useEffectText } from '../components/penalty-effect';
 import { PenaltyRules } from '../components/PenaltyRules';
+import { Rewards } from '../components/Rewards';
 import { Tabs } from '../components/Tabs';
 import { Button, Modal, PageHeader, useErrorText, useToast } from '../components/ui';
 import { api } from '../lib/api';
@@ -130,6 +131,7 @@ export default function Penalties() {
           { id: 'penalties', label: t('penalties.penalties'), content: () => <PenaltyList /> },
           { id: 'advances', label: t('penalties.advances'), content: () => <Advances /> },
           { id: 'rules', label: t('rules.title'), content: () => <PenaltyRules /> },
+          { id: 'rewards', label: t('rewards.title'), content: () => <Rewards /> },
           { id: 'types', label: t('penalties.types'), content: () => <Types /> },
         ]} />
       ) : <PenaltyList />}

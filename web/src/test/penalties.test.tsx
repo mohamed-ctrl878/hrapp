@@ -71,3 +71,20 @@ it('lets HR build a rule step by step, and see what it would do', async () => {
   expect(body).toMatchObject({ trigger: 'LATE', minMinutes: 15, steps: ['t1', 't2'], replacesTime: true, autoApprove: false });
   expect(body).not.toHaveProperty('time');
 });
+
+it('lets HR add an attendance reward', async () => {
+  window.history.pushState({}, '', '/penalties?tab=rewards');
+  const row = { id: 'w1', name: 'Perfect month', method: 'FIXED', value: '500', maxLateDays: 0, maxAbsentDays: 1, maxLeaveDays: null, startMonth: '2026-02-01T00:00:00.000Z', isActive: true, branch: null, department: null };
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'penalties.read': 'all', 'payroll.manage': 'all' }), 'GET /attendance-rewards': () => list([row]), 'POST /attendance-rewards': () => ({ data: {} }), 'GET /branch-options': () => list([]),
+  });
+  render(<App />);
+  expect(await screen.findByText('late: 0, absent: 1, leave: does not matter')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'New reward' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(dialog.getByLabelText(/^Name \*/), 'Bonus');
+  await userEvent.type(dialog.getByLabelText(/^Reward value/), '300');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Saved');
+  expect(calls.find((c) => c.key === 'POST /attendance-rewards')!.body).toMatchObject({ name: 'Bonus', method: 'FIXED', value: 300, maxLateDays: 0, maxAbsentDays: 0, maxLeaveDays: null });
+});
