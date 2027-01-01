@@ -1,0 +1,15 @@
+import { createServer } from 'node:http';
+import { createApp } from './app.js';
+import { config } from './config.js';
+import { logger } from './lib/logger.js';
+import { prisma } from './lib/prisma.js';
+
+const server = createServer(createApp());
+server.listen(config.PORT, () => logger.info(`API listening on :${config.PORT}`));
+
+const shutdown = () => {
+  server.close(() => void prisma.$disconnect().then(() => process.exit(0)));
+  setTimeout(() => process.exit(1), 10_000).unref();
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
