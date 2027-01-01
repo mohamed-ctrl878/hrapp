@@ -39,6 +39,27 @@ it('sends a manual entry with its reason', async () => {
   expect(calls.find((c) => c.key === 'POST /attendance/manual')!.body).toMatchObject({ employeeId: 'e1', checkIn: '09:05', checkOut: null, reason: 'Device was down' });
 });
 
+it('leaves a mistaken device punch out with a reason, and can count it again', async () => {
+  let punch = { id: 'p1', timestamp: '2026-01-05T15:30:00.000Z', source: 'DEVICE', reason: null, excludedAt: null as string | null, excludeReason: null as string | null };
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'attendance.read': 'all', 'attendance.write': 'all' }),
+    'GET /attendance': () => list([day]), 'GET /attendance/punches': () => ({ data: [punch] }),
+    'POST /attendance/punches/p1/exclude': () => { punch = { ...punch, excludedAt: '2026-01-06T08:00:00.000Z', excludeReason: 'Walked past' }; return { data: punch }; },
+    'POST /attendance/punches/p1/restore': () => { punch = { ...punch, excludedAt: null, excludeReason: null }; return { data: punch }; },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Punches' }));
+  expect(await screen.findByText('Counted')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Exclude punch' }));
+  await userEvent.type(screen.getByLabelText(/^Reason/), 'Walked past');
+  await userEvent.click(screen.getByRole('button', { name: 'Exclude punch' }));
+  expect(await screen.findByText('Excluded')).toBeInTheDocument();
+  expect(screen.getByText('Walked past')).toBeInTheDocument();
+  expect(calls.find((c) => c.key === 'POST /attendance/punches/p1/exclude')!.body).toEqual({ reason: 'Walked past' });
+  await userEvent.click(screen.getByRole('button', { name: 'Count this punch again' }));
+  expect(await screen.findByText('Counted')).toBeInTheDocument();
+});
+
 it('formats punch times in the branch time zone', async () => {
   await i18n.changeLanguage('en');
   expect(formatDateTime('2026-01-05T07:40:00Z', 'Africa/Cairo')).toContain('09:40');

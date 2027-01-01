@@ -10,7 +10,7 @@ const work = (startTime = '09:00', endTime = '17:00', graceMinutes = 15, breakMi
   type: 'WORK', shift: { id: 's', name: 's', nameEn: null, startTime, endTime, graceMinutes, breakMinutes },
 });
 const off: DayPlan = { type: 'OFF' };
-const run = (o: Partial<DayInput>) => computeDay({ date, zone, plan: work(), punches: [], overtimeThreshold: 30, now: t('23:00'), ...o });
+const run = (o: Partial<DayInput>) => computeDay({ date, zone, plan: work(), punches: [], duplicateMinutes: 5, overtimeThreshold: 30, now: t('23:00'), ...o });
 
 describe('computeDay', () => {
   it('records a normal day and subtracts the break', () =>

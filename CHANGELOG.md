@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.0
+HR can leave a mistaken device punch out of attendance, with a reason, and take it back. How long a repeat punch is ignored after check-in is now a setting.
+
 ## 1.0.0
 Production setup: container images, HTTPS, daily verified backups with restore, release workflow, sample data, and documentation. Sessions survive an API restart, and layouts fit narrow screens.
 
