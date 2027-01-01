@@ -1,0 +1,18 @@
+import { core } from './core';
+
+type Tree = { [key: string]: string | Tree };
+
+/** Deep-merges feature files, so each can add to shared groups such as `enums` and `errors`. */
+const merge = (...trees: Tree[]): Tree =>
+  trees.reduce<Tree>((out, tree) => {
+    for (const [k, v] of Object.entries(tree)) {
+      const current = out[k];
+      out[k] = typeof v === 'object' && typeof current === 'object' ? merge(current, v) : v;
+    }
+    return out;
+  }, {});
+
+const all = [core];
+
+export const ar = merge(...all.map((s) => s.ar as Tree));
+export const en = merge(...all.map((s) => s.en as Tree));

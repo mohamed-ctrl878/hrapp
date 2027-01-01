@@ -11,7 +11,7 @@ describe('API shell', () => {
   });
 
   it('returns the uniform error shape for unknown routes', async () => {
-    const res = await request(app).get('/api/v1/nope').expect(404);
+    const res = await request(app).get('/nope').expect(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 

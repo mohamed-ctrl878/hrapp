@@ -3,6 +3,7 @@ import { urlFor, workerDb } from './db.js';
 
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = urlFor(workerDb(process.env.VITEST_POOL_ID ?? '1'));
+process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-00';
 delete process.env.REDIS_URL;
 
 const { prisma } = await import('../src/lib/prisma.js');

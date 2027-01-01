@@ -1,7 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { ar } from './ar';
-import { en } from './en';
+import { ar, en } from './strings';
 
 export type Language = 'ar' | 'en';
 const KEY = 'hrms.language';
@@ -25,5 +24,9 @@ i18n.on('languageChanged', (lng) => {
   applyDirection(lng);
 });
 
-export const toggleLanguage = () => i18n.changeLanguage(i18n.language === 'ar' ? 'en' : 'ar');
+export const toggleLanguage = async (): Promise<Language> => {
+  const next: Language = i18n.language === 'ar' ? 'en' : 'ar';
+  await i18n.changeLanguage(next);
+  return next;
+};
 export default i18n;

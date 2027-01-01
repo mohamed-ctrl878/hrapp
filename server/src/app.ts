@@ -6,7 +6,12 @@ import { pinoHttp } from 'pino-http';
 import { config } from './config.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
+import { authenticate } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
+import { auditRoutes } from './modules/audit/routes.js';
+import { authRoutes } from './modules/auth/routes.js';
+import { settingsRoutes } from './modules/settings/routes.js';
+import { userRoutes } from './modules/users/routes.js';
 
 export const createApp = () => {
   const app = express();
@@ -22,6 +27,14 @@ export const createApp = () => {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ data: { status: 'ok' } });
   });
+
+  api.use('/auth', authRoutes());
+
+  // Everything below needs a signed-in user.
+  api.use(authenticate);
+  api.use('/users', userRoutes());
+  api.use('/settings', settingsRoutes());
+  api.use('/audit-logs', auditRoutes());
 
   app.use('/api/v1', api);
   app.use(notFoundHandler);

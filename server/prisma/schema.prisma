@@ -13,3 +13,58 @@ model Setting {
   value     Json
   updatedAt DateTime @updatedAt
 }
+
+enum Role {
+  HR_MANAGER
+  BRANCH_MANAGER
+  EMPLOYEE
+  SYSTEM_ADMIN
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  language     String   @default("ar")
+  isActive     Boolean  @default(true)
+  branchId     String?  @db.Uuid
+  employeeId   String?  @unique @db.Uuid
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+}
+
+/// Opaque refresh tokens, stored hashed and rotated on every use.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Append-only. userId has no foreign key so history outlives accounts.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  userName  String
+  action    String
+  entity    String
+  entityId  String?
+  before    Json?
+  after     Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
