@@ -9,6 +9,11 @@ import { Syncer } from './syncer.js';
 process.env.TZ = 'UTC';
 
 const log = pino();
+
+// When a device stops answering mid-request, node-zklib both reports the error and leaks a second one that
+// nothing can catch. Node would exit, and one faulty device would stop every other.
+process.on('unhandledRejection', (err) => log.warn({ err }, 'Ignored an error leaked by the device library'));
+
 const config = loadConfig();
 const queue = new DiskQueue<PunchBatch>(config.DATA_DIR);
 await queue.init();
