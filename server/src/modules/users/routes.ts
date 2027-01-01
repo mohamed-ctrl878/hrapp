@@ -6,6 +6,7 @@ import { audit } from '../../lib/audit.js';
 import { badRequest } from '../../lib/errors.js';
 import { idParam, paged, paginationSchema, toSkipTake } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
+import { disconnectUser } from '../../lib/realtime.js';
 import { authorize } from '../../middleware/auth.js';
 import { createUserSchema, updateUserSchema } from './schemas.js';
 
@@ -77,6 +78,7 @@ export const userRoutes = () => {
       await audit(tx, req, { action: passwordHash ? 'UPDATE_WITH_PASSWORD' : 'UPDATE', entity: 'User', entityId: id, before, after: updated });
       return updated;
     });
+    if (!user.isActive) disconnectUser(id);
     res.json({ data: user });
   });
 

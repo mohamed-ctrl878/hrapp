@@ -13,6 +13,7 @@ import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { apiKeyRoutes, deviceRoutes, punchRoute } from './modules/devices/routes.js';
 import { employeeRoutes } from './modules/employees/routes.js';
+import { notificationRoutes } from './modules/notifications/routes.js';
 import { branchLookup, branchRoutes, departmentRoutes, gradeRoutes, positionRoutes } from './modules/organization/routes.js';
 import { holidayRoutes, scheduleRoutes, shiftRoutes } from './modules/schedules/routes.js';
 import { settingsRoutes } from './modules/settings/routes.js';
@@ -40,6 +41,7 @@ export const createApp = () => {
 
   // Everything below needs a signed-in user.
   api.use(authenticate);
+  api.use('/notifications', notificationRoutes());
   api.use('/users', userRoutes());
   api.use('/settings', settingsRoutes());
   api.use('/audit-logs', auditRoutes());
