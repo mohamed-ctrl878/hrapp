@@ -16,6 +16,14 @@ const schema = z.object({
   DEVICE_OFFLINE_MINUTES: z.coerce.number().int().positive().default(5),
   UPLOAD_DIR: z.string().default('uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(5),
+  /** Outgoing mail. Without a host, reports cannot be emailed. */
+  SMTP_HOST: z.string().optional(),
+  /** 465 uses TLS from the start. Any other port switches to TLS when the server offers it. */
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  /** The sender's address, if it is not SMTP_USER. */
+  SMTP_FROM: z.string().optional(),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 });
 

@@ -1,13 +1,16 @@
-import { RequestStatus } from '@prisma/client';
+import { type Prisma, RequestStatus } from '@prisma/client';
 import { type Request, type Response, Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { cached } from '../../lib/cache.js';
 import { assertRange, isoDate } from '../../lib/dates.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { idParam } from '../../lib/http.js';
+import { assertMailReady, sendMail } from '../../lib/mail.js';
 import { prisma } from '../../lib/prisma.js';
-import { dateSchema, monthSchema } from '../../lib/schemas.js';
+import { type Permission, scopeFor } from '../../lib/rbac.js';
+import { dateSchema, monthSchema, optionalText } from '../../lib/schemas.js';
 import { employeeScope } from '../../lib/scope.js';
 import { authorize } from '../../middleware/auth.js';
 import { attendanceByBranch, attendanceByDay, attendanceByEmployee, type Filters, lateness, leaves, payrollSheet, payslipDocument, payslipInclude, penalties } from './build.js';
@@ -20,6 +23,7 @@ const PREVIEW_ROWS = 200;
 const MAX_PDF_ROWS = 3000;
 const CACHE_SECONDS = 30;
 
+type Format = 'json' | 'xlsx' | 'pdf';
 const outputSchema = z.object({ format: z.enum(['json', 'xlsx', 'pdf']).default('json'), lang: z.enum(['ar', 'en']).default('ar') });
 const filterSchema = outputSchema.extend({ from: dateSchema, to: dateSchema, branchId: z.uuid().optional(), employeeId: z.uuid().optional() });
 const statusSchema = filterSchema.extend({ status: z.enum(RequestStatus).optional() });
@@ -30,8 +34,14 @@ const sendFile = (res: Response, body: Buffer, name: string, type: 'xlsx' | 'pdf
     .type(type === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(body);
 
+const render = async (report: Report, format: 'xlsx' | 'pdf', lang: Lang) => {
+  if (format === 'xlsx') return toExcel(report, lang);
+  if (report.rows.length > MAX_PDF_ROWS) throw badRequest('PDF_TOO_LARGE', `A PDF holds up to ${MAX_PDF_ROWS} rows. Use Excel, or choose a shorter period.`);
+  return toPdf(report, lang);
+};
+
 /** One report in the format asked for. The screen gets the first rows and the totals of all of them. */
-const send = async (res: Response, name: string, { format, lang }: { format: 'json' | 'xlsx' | 'pdf'; lang: Lang }, build: () => Promise<Report>, cacheKey?: string) => {
+const send = async (res: Response, name: string, { format, lang }: { format: Format; lang: Lang }, build: () => Promise<Report>, cacheKey?: string) => {
   if (format === 'json') {
     const preview = async () => {
       const report = await build();
@@ -40,10 +50,10 @@ const send = async (res: Response, name: string, { format, lang }: { format: 'js
     return void res.json({ data: cacheKey ? await cached(cacheKey, CACHE_SECONDS, preview) : await preview() });
   }
   const report = await build();
-  if (format === 'pdf' && report.rows.length > MAX_PDF_ROWS) throw badRequest('PDF_TOO_LARGE', `A PDF holds up to ${MAX_PDF_ROWS} rows. Use Excel, or choose a shorter period.`);
-  sendFile(res, format === 'pdf' ? await toPdf(report, lang) : await toExcel(report, lang), name, format);
+  sendFile(res, await render(report, format, lang), name, format);
 };
 
+const periodOf = (q: { from: Date; to: Date }) => `${isoDate(q.from)}-${isoDate(q.to)}`;
 const subtitleFor = async (q: { branchId?: string; employeeId?: string; lang: Lang }, period: string) => {
   const t = labels(q.lang), n = nameIn(q.lang);
   const [branch, employee] = await Promise.all([
@@ -67,47 +77,124 @@ const keyOf = (req: Request, name: string, q: object) => {
   return `report:${name}:${reach}:${JSON.stringify(q)}`;
 };
 
+type Query = Record<string, unknown>;
+interface Definition {
+  permission: Permission;
+  /** Checks the filters this report uses and ignores the rest, so one set can serve several reports. */
+  prepare: (req: Request, query: Query) => Promise<{ name: string; lang: Lang; format: Format; build: () => Promise<Report>; cacheKey?: string }>;
+}
+
+const REPORTS = {
+  attendance: {
+    permission: 'reports.read',
+    prepare: async (req, query) => {
+      const q = filterSchema.extend({ groupBy: z.enum(['day', 'employee', 'branch']).default('day') }).parse(query);
+      const f = await filtersOf(req, q);
+      const build = { day: attendanceByDay, employee: attendanceByEmployee, branch: attendanceByBranch }[q.groupBy];
+      return { ...q, name: `attendance-${periodOf(q)}`, build: () => build(f), cacheKey: keyOf(req, 'attendance', q) };
+    },
+  },
+  lateness: {
+    permission: 'reports.read',
+    prepare: async (req, query) => {
+      const q = filterSchema.parse(query);
+      const f = await filtersOf(req, q);
+      return { ...q, name: `lateness-${periodOf(q)}`, build: () => lateness(f), cacheKey: keyOf(req, 'lateness', q) };
+    },
+  },
+  penalties: {
+    permission: 'reports.read',
+    prepare: async (req, query) => {
+      const q = statusSchema.parse(query);
+      const f = await filtersOf(req, q);
+      // As everywhere else, employees learn of a penalty once it is approved.
+      const status = req.scope === 'self' ? 'APPROVED' : q.status;
+      return { ...q, name: `penalties-${periodOf(q)}`, build: () => penalties({ ...f, status }) };
+    },
+  },
+  leaves: {
+    permission: 'reports.read',
+    prepare: async (req, query) => {
+      const q = statusSchema.parse(query);
+      const f = await filtersOf(req, q);
+      return { ...q, name: `leaves-${periodOf(q)}`, build: () => leaves({ ...f, status: q.status }) };
+    },
+  },
+  /** Salaries are for HR only, and are never cached. */
+  payroll: {
+    permission: 'payroll.manage',
+    prepare: async (req, query) => {
+      const q = outputSchema.extend({ month: monthSchema, branchId: z.uuid().optional() }).parse(query);
+      const month = isoDate(q.month).slice(0, 7);
+      const subtitle = await subtitleFor(q, `${labels(q.lang).month} ${month}`);
+      const build = async () => {
+        const report = await payrollSheet(q.month, q.branchId, q.lang, subtitle);
+        // Recorded before the file leaves, so no export goes unrecorded.
+        if (q.format !== 'json') await audit(prisma, req, { action: 'EXPORT', entity: 'PayrollRun', after: { month, format: q.format } });
+        return report;
+      };
+      return { ...q, name: `payroll-${month}`, build };
+    },
+  },
+} satisfies Record<string, Definition>;
+type ReportName = keyof typeof REPORTS;
+const REPORT_NAMES = Object.keys(REPORTS) as ReportName[];
+
+const emailSchema = z.object({
+  to: z.array(z.email().max(254)).min(1).max(10),
+  reports: z.array(z.enum(REPORT_NAMES)).min(1),
+  format: z.enum(['xlsx', 'pdf']),
+  lang: z.enum(['ar', 'en']).default('ar'),
+  note: optionalText,
+  filters: z.record(z.string(), z.unknown()).default({}),
+});
+/** What most mail servers still accept once the files are encoded. */
+const MAX_MAIL_BYTES = 15 * 1024 * 1024;
+
 export const reportRoutes = () => {
   const router = Router();
 
-  router.get('/attendance', authorize('reports.read'), async (req, res) => {
-    const q = filterSchema.extend({ groupBy: z.enum(['day', 'employee', 'branch']).default('day') }).parse(req.query);
-    const f = await filtersOf(req, q);
-    const build = { day: attendanceByDay, employee: attendanceByEmployee, branch: attendanceByBranch }[q.groupBy];
-    await send(res, `attendance-${isoDate(q.from)}-${isoDate(q.to)}`, q, () => build(f), keyOf(req, 'attendance', q));
-  });
-
-  router.get('/lateness', authorize('reports.read'), async (req, res) => {
-    const q = filterSchema.parse(req.query);
-    const f = await filtersOf(req, q);
-    await send(res, `lateness-${isoDate(q.from)}-${isoDate(q.to)}`, q, () => lateness(f), keyOf(req, 'lateness', q));
-  });
-
-  router.get('/penalties', authorize('reports.read'), async (req, res) => {
-    const q = statusSchema.parse(req.query);
-    const f = await filtersOf(req, q);
-    // As everywhere else, employees learn of a penalty once it is approved.
-    const status = req.scope === 'self' ? 'APPROVED' : q.status;
-    await send(res, `penalties-${isoDate(q.from)}-${isoDate(q.to)}`, q, () => penalties({ ...f, status }));
-  });
-
-  router.get('/leaves', authorize('reports.read'), async (req, res) => {
-    const q = statusSchema.parse(req.query);
-    const f = await filtersOf(req, q);
-    await send(res, `leaves-${isoDate(q.from)}-${isoDate(q.to)}`, q, () => leaves({ ...f, status: q.status }));
-  });
-
-  /** Salaries are for HR only, and are never cached. */
-  router.get('/payroll', authorize('payroll.manage'), async (req, res) => {
-    const q = outputSchema.extend({ month: monthSchema, branchId: z.uuid().optional() }).parse(req.query);
-    const month = isoDate(q.month).slice(0, 7);
-    const subtitle = await subtitleFor(q, `${labels(q.lang).month} ${month}`);
-    await send(res, `payroll-${month}`, q, async () => {
-      const report = await payrollSheet(q.month, q.branchId, q.lang, subtitle);
-      // Recorded before the file leaves, so no export goes unrecorded.
-      if (q.format !== 'json') await audit(prisma, req, { action: 'EXPORT', entity: 'PayrollRun', after: { month, format: q.format } });
-      return report;
+  for (const name of REPORT_NAMES) {
+    const { permission, prepare }: Definition = REPORTS[name];
+    router.get(`/${name}`, authorize(permission), async (req, res) => {
+      const r = await prepare(req, req.query);
+      await send(res, r.name, r, r.build, r.cacheKey);
     });
+  }
+
+  const mailLimiter = rateLimit({
+    windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => (req as Request).user.id,
+    handler: (_req, res) => void res.status(429).json({ error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many attempts. Try again later.' } }),
+  });
+
+  /** Sends one or more reports, all with the same filters, to the addresses given. */
+  router.post('/email', authorize('reports.email'), mailLimiter, async (req, res) => {
+    const { to, filters, note, format, lang, ...body } = emailSchema.parse(req.body);
+    const names = [...new Set(body.reports)];
+    if (names.some((n) => !scopeFor(req.user.role, REPORTS[n].permission))) throw forbidden();
+    assertMailReady();
+
+    // All filters are checked before anything is built.
+    const prepared = await Promise.all(names.map((n) => REPORTS[n].prepare(req, { ...filters, format, lang })));
+    const files: { filename: string; content: Buffer }[] = [];
+    const lines: string[] = [];
+    for (const p of prepared) {
+      const report = await p.build();
+      files.push({ filename: `${p.name}.${format}`, content: await render(report, format, lang) });
+      lines.push(`- ${report.title} (${report.subtitle})`);
+    }
+    if (files.reduce((n, f) => n + f.content.length, 0) > MAX_MAIL_BYTES) throw badRequest('MAIL_TOO_LARGE', 'The files are too large to send. Choose a shorter period or fewer reports.');
+
+    const t = labels(lang);
+    const record = { to, reports: names, format, filters } as Prisma.InputJsonObject;
+    await audit(prisma, req, { action: 'EMAIL', entity: 'Report', after: record });
+    try {
+      await sendMail({ to, subject: `${t.company}: ${lines.length === 1 ? lines[0]!.slice(2) : t.reports}`, text: [note, t.attached, lines.join('\n'), `${t.sentBy}: ${req.user.name}`].filter(Boolean).join('\n\n'), attachments: files });
+    } catch (err) {
+      await audit(prisma, req, { action: 'EMAIL_FAILED', entity: 'Report', after: record });
+      throw err;
+    }
+    res.json({ data: { sent: to.length, reports: names.length } });
   });
 
   router.get('/payslip/:id', authorize('payslips.read'), async (req, res) => {

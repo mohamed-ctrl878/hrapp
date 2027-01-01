@@ -41,6 +41,10 @@ Set each device to the branch's local time, and check it when daylight saving ti
 
 > Reading records and the clock has been tried on one physical device. Models differ, so try yours before relying on it for payroll. Devices protected by a Comm Key are not supported.
 
+### Email
+
+To send reports by email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASSWORD` in `.env` and restart the server. For Gmail use `smtp.gmail.com`, port 587, and an [app password](https://support.google.com/accounts/answer/185833), not the account's own password. HR can send any report and branch managers those of their branch, to any address. Each message is kept in the audit log with its recipients.
+
 ### Backups
 
 Every day at `BACKUP_HOUR` (UTC), the database and uploaded files are saved to `./backups`, and each backup is restored into a scratch database to prove that it works. Look for `BACKUP FAILED` in `docker compose logs backup`. Copy the folder to another machine as well: it is on the same disk as the system.
