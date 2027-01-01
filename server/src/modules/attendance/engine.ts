@@ -19,6 +19,13 @@ export const shiftInterval = (date: Date, shift: Pick<PlannedShift, 'startTime' 
   end: at(shift.endTime > shift.startTime ? date : addDays(date, 1), shift.endTime, zone),
 });
 
+/** A permission at 02:00 during a 22:00–06:00 shift falls on the following morning. */
+export const permissionInterval = (date: Date, p: { fromTime: string; toTime: string }, plan: DayPlan, zone: string): Interval => {
+  const overnight = plan.type === 'WORK' && plan.shift.endTime <= plan.shift.startTime;
+  const day = overnight && p.fromTime < plan.shift.startTime ? addDays(date, 1) : date;
+  return shiftInterval(day, { startTime: p.fromTime, endTime: p.toTime }, zone);
+};
+
 /**
  * The instant that separates one day's punches from the next day's. Each pair of days
  * shares one boundary, so every punch belongs to exactly one day, night shifts included.

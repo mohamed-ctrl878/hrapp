@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { EmployeeAttendance } from '../components/EmployeeAttendance';
 import { EntityForm } from '../components/form';
+import { LeaveBalances } from '../components/LeaveBalances';
 import { SchedulePlan } from '../components/SchedulePlan';
 import { type TabDef, Tabs } from '../components/Tabs';
 import { Badge, Button, DataTable, ErrorNote, Modal, PageHeader, useErrorText, useToast } from '../components/ui';
@@ -85,6 +86,7 @@ export const useProfileTabs = (e: Employee): TabDef[] => {
   return [
     { id: 'details', label: t('employees.details'), content: () => <Details e={e} /> },
     { id: 'attendance', label: t('attendance.title'), content: () => <EmployeeAttendance employeeId={e.id} /> },
+    { id: 'leave', label: t('leaves.balance'), content: () => <LeaveBalances employeeId={e.id} /> },
     { id: 'schedule', label: t('shifts.schedule'), content: () => <SchedulePlan employeeId={e.id} /> },
     { id: 'documents', label: t('employees.documents'), content: () => <Documents employeeId={e.id} /> },
   ];

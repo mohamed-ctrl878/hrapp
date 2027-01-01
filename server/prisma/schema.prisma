@@ -22,18 +22,18 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
   name         String
   passwordHash String
   role         Role
-  language     String   @default("ar")
-  isActive     Boolean  @default(true)
-  branchId     String?  @db.Uuid
-  employeeId   String?  @unique @db.Uuid
+  language     String    @default("ar")
+  isActive     Boolean   @default(true)
+  branchId     String?   @db.Uuid
+  employeeId   String?   @unique @db.Uuid
   lastLoginAt  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   branch        Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
   employee      Employee?      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
@@ -167,17 +167,20 @@ model Employee {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
-  branch     Branch             @relation(fields: [branchId], references: [id])
-  department Department?        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  position   Position?          @relation(fields: [positionId], references: [id], onDelete: Restrict)
-  grade      Grade?             @relation(fields: [gradeId], references: [id], onDelete: Restrict)
-  manager    Employee?          @relation("Manager", fields: [managerId], references: [id], onDelete: Restrict)
-  reports    Employee[]         @relation("Manager")
-  documents  EmployeeDocument[]
-  schedules  ScheduleAssignment[]
-  punches    AttendancePunch[]
-  days       AttendanceDay[]
-  user       User?
+  branch      Branch               @relation(fields: [branchId], references: [id])
+  department  Department?          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  position    Position?            @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  grade       Grade?               @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  manager     Employee?            @relation("Manager", fields: [managerId], references: [id], onDelete: Restrict)
+  reports     Employee[]           @relation("Manager")
+  documents   EmployeeDocument[]
+  schedules   ScheduleAssignment[]
+  punches     AttendancePunch[]
+  days        AttendanceDay[]
+  leaves      LeaveRequest[]
+  balances    LeaveBalance[]
+  permissions PermissionRequest[]
+  user        User?
 
   @@unique([branchId, deviceUserId])
   @@index([branchId, status])
@@ -384,4 +387,84 @@ model Notification {
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model LeaveType {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  nameEn     String?
+  /// Yearly allowance. Null means no limit.
+  annualDays Int?
+  isPaid     Boolean  @default(true)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  requests LeaveRequest[]
+  balances LeaveBalance[]
+}
+
+/// Created on first use. Until then the type's yearly allowance applies.
+model LeaveBalance {
+  id          String @id @default(uuid()) @db.Uuid
+  employeeId  String @db.Uuid
+  leaveTypeId String @db.Uuid
+  year        Int
+  entitled    Int
+  used        Int    @default(0)
+
+  employee  Employee  @relation(fields: [employeeId], references: [id])
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@unique([employeeId, leaveTypeId, year])
+}
+
+model LeaveRequest {
+  id            String        @id @default(uuid()) @db.Uuid
+  employeeId    String        @db.Uuid
+  leaveTypeId   String        @db.Uuid
+  startDate     DateTime      @db.Date
+  endDate       DateTime      @db.Date
+  /// Scheduled work days in the range. Days off and holidays cost nothing.
+  days          Int
+  reason        String?
+  status        RequestStatus @default(PENDING)
+  requestedById String        @db.Uuid
+  decidedById   String?       @db.Uuid
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime      @default(now())
+
+  employee  Employee  @relation(fields: [employeeId], references: [id])
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@index([employeeId, startDate])
+  @@index([status])
+}
+
+/// A short absence inside one work day.
+model PermissionRequest {
+  id            String        @id @default(uuid()) @db.Uuid
+  employeeId    String        @db.Uuid
+  date          DateTime      @db.Date
+  fromTime      String
+  toTime        String
+  reason        String?
+  status        RequestStatus @default(PENDING)
+  requestedById String        @db.Uuid
+  decidedById   String?       @db.Uuid
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime      @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, date])
+  @@index([status])
 }

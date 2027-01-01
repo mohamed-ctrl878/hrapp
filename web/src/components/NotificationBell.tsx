@@ -11,7 +11,7 @@ import { Button, useToast } from './ui';
 interface Item { id: string; type: string; data: Record<string, string>; readAt: string | null; createdAt: string }
 
 /** Where each kind of notification leads. */
-const LINKS: [prefix: string, path: string][] = [['DEVICE', '/devices']];
+const LINKS: [prefix: string, path: string][] = [['DEVICE', '/devices'], ['LEAVE', '/leaves'], ['PERMISSION', '/leaves?tab=permissions']];
 
 export const NotificationBell = () => {
   const { t } = useTranslation();
