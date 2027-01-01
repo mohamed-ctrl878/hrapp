@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import i18n from '../i18n';
-import { api, setAccessToken, setSessionEndHandler } from '../lib/api';
+import { api, ApiError, setAccessToken, setSessionEndHandler } from '../lib/api';
+
+const RETRY_MS = 1500;
 
 export type Scope = 'all' | 'branch' | 'self';
 export interface SessionUser {
@@ -32,7 +34,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       client.clear(); // never show one user's data to the next
     };
     setSessionEndHandler(end);
-    api.post<Session>('/auth/refresh')
+    // While the API restarts, wait for it. Only an actual refusal means the session is over.
+    const resume = (attempt = 0): Promise<Session> =>
+      api.post<Session>('/auth/refresh').catch(async (e: unknown) => {
+        if ((e instanceof ApiError && e.status >= 400 && e.status < 500) || attempt >= 5) throw e;
+        await new Promise((r) => setTimeout(r, RETRY_MS));
+        return resume(attempt + 1);
+      });
+    resume()
       .then((s) => {
         setAccessToken(s.accessToken);
         setUser(s.user);

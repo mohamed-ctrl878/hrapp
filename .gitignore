@@ -10,3 +10,4 @@ backups/
 *.tsbuildinfo
 sync-service/data/
 sync-service/devices.json
+deploy/certs/

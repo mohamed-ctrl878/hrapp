@@ -1,0 +1,45 @@
+# Changelog
+
+## 1.0.0
+Production setup: container images, HTTPS, daily verified backups with restore, release workflow, sample data, and documentation. Sessions survive an API restart, and layouts fit narrow screens.
+
+## 0.13
+- 0.13.2: The sync service includes its packages, survives devices that stop answering, and no longer loses messages that the network joins together.
+- 0.13.1: Selection lists can find any employee, not only the first 100.
+- 0.13.0: Reports with Excel and PDF export.
+
+## 0.12.0
+Dashboard with live figures, alerts, and caching.
+
+## 0.11.0
+Monthly payroll, payslips, and locking.
+
+## 0.10.0
+Penalties with approval, and salary advances.
+
+## 0.9.0
+Leave and permission requests with balances.
+
+## 0.8.0
+Live notifications.
+
+## 0.7.0
+ZKTeco devices, punch intake, and the sync service.
+
+## 0.6.0
+Attendance calculation.
+
+## 0.5.0
+Shifts, schedules, and holidays.
+
+## 0.4.0
+Employees and their documents.
+
+## 0.3.0
+Branches, departments, positions, and grades.
+
+## 0.2.0
+Sign-in, roles, and the audit log.
+
+## 0.1.0
+Project setup and CI.

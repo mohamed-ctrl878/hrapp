@@ -24,6 +24,8 @@ const show = (value: Cell | undefined, type: Column['type']) => {
   if (type === 'percent') return formatPercent(Number(value));
   return type === 'number' ? formatNumber(value) : <bdi>{value}</bdi>;
 };
+/** Keeps dates in order inside Arabic text, where 2026-01-31 would otherwise read 31-01-2026. */
+const isolateNumbers = (s: string) => s.split(/(\d[\d-]*\d)/).map((part, i) => (i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part));
 const isNumeric = (c: Column) => c.type !== 'text' && c.type !== 'date';
 
 const ReportView = ({ name, fields, initial }: { name: string; fields: FieldDef[]; initial: Record<string, string> }) => {
@@ -64,7 +66,7 @@ const ReportView = ({ name, fields, initial }: { name: string; fields: FieldDef[
       {ready && !data && !error && <p className="muted">{t('common.loading')}</p>}
       {ready && data && !error && (
         <section className="card" aria-label={data.title}>
-          <div className="report-head"><h2>{data.title}</h2><p className="muted">{data.subtitle}</p></div>
+          <div className="report-head"><h2>{data.title}</h2><p className="muted">{isolateNumbers(data.subtitle)}</p></div>
           {data.rows.length === 0 ? <p className="empty">{t('common.empty')}</p> : (
             <div className="table-wrap">
               <table className="report-table">
@@ -86,6 +88,8 @@ export default function Reports() {
   const { user, can } = useAuth();
   const scope = user!.permissions['reports.read'];
   const month = today().slice(0, 7);
+  // The month most recently paid.
+  const lastMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 2, 1)).toISOString().slice(0, 7);
   const period: FieldDef[] = [{ name: 'from', label: t('common.from'), type: 'date', required: true }, { name: 'to', label: t('common.to'), type: 'date', required: true }];
   const branch: FieldDef = { name: 'branchId', label: t('org.branch'), type: 'select', source: branchSource };
   const who: FieldDef[] = scope === 'self' ? [] : [...(scope === 'all' ? [branch] : []), { name: 'employeeId', label: t('employees.employee'), type: 'select', source: employeeSource }];
@@ -100,7 +104,7 @@ export default function Reports() {
         { id: 'lateness', label: t('reports.lateness'), content: () => <ReportView name="lateness" initial={initial} fields={[...period, ...who]} /> },
         { id: 'leaves', label: t('reports.leaves'), content: () => <ReportView name="leaves" initial={initial} fields={[...period, ...who, status]} /> },
         { id: 'penalties', label: t('reports.penalties'), content: () => <ReportView name="penalties" initial={initial} fields={[...period, ...who, ...(scope === 'self' ? [] : [status])]} /> },
-        ...(can('payroll.manage') ? [{ id: 'payroll', label: t('reports.payroll'), content: () => <ReportView name="payroll" initial={{ month }} fields={[{ name: 'month', label: t('payroll.month'), type: 'month', required: true }, branch]} /> }] : []),
+        ...(can('payroll.manage') ? [{ id: 'payroll', label: t('reports.payroll'), content: () => <ReportView name="payroll" initial={{ month: lastMonth }} fields={[{ name: 'month', label: t('payroll.month'), type: 'month', required: true }, branch]} /> }] : []),
       ]} />
     </>
   );

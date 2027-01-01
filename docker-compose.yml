@@ -1,0 +1,68 @@
+# cp .env.example .env, fill it in, then: docker compose up -d
+name: hrms
+
+x-server: &server
+  image: ghcr.io/mohamed-ctrl878/hrapp-server:${HRMS_VERSION:-latest}
+  build: { context: ., target: server }
+  environment: &server-env
+    DATABASE_URL: postgresql://hrms:${POSTGRES_PASSWORD:?set it in .env}@db:5432/hrms
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?set it in .env}
+    CORS_ORIGIN: https://${SERVER_NAME:-localhost}
+    DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-Africa/Cairo}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: hrms, POSTGRES_DB: hrms, POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?set it in .env}' }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U hrms], interval: 5s, timeout: 5s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Cache only: nothing to keep, and old entries make room for new ones.
+    command: redis-server --save "" --maxmemory 128mb --maxmemory-policy allkeys-lru
+
+  # Updates the database, then creates the first system admin if there is none.
+  migrate:
+    <<: *server
+    command: sh -c "npx prisma migrate deploy && node dist/seed.js"
+    environment: { <<: *server-env, ADMIN_EMAIL: '${ADMIN_EMAIL:-}', ADMIN_PASSWORD: '${ADMIN_PASSWORD:-}' }
+    healthcheck: { disable: true }
+    depends_on: { db: { condition: service_healthy } }
+
+  server:
+    <<: *server
+    restart: unless-stopped
+    volumes: [uploads:/data/uploads]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
+
+  web:
+    image: ghcr.io/mohamed-ctrl878/hrapp-web:${HRMS_VERSION:-latest}
+    build: { context: ., target: web }
+    restart: unless-stopped
+    environment: { SERVER_NAME: '${SERVER_NAME:-localhost}' }
+    ports: ['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443']
+    volumes: [./deploy/certs:/certs]
+    depends_on: { server: { condition: service_healthy } }
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    command: sh /scripts/backup.sh daily
+    environment: { PGHOST: db, PGUSER: hrms, PGDATABASE: hrms, PGPASSWORD: '${POSTGRES_PASSWORD:?set it in .env}', BACKUP_HOUR: '${BACKUP_HOUR:-1}', KEEP_DAYS: '${KEEP_DAYS:-14}' }
+    volumes: [./deploy:/scripts:ro, ./backups:/backups, uploads:/uploads]
+    depends_on: { db: { condition: service_healthy } }
+
+  # Belongs on a machine that can reach the fingerprint devices: docker compose --profile sync up -d
+  sync-service:
+    profiles: [sync]
+    image: ghcr.io/mohamed-ctrl878/hrapp-sync-service:${HRMS_VERSION:-latest}
+    build: { context: ., target: sync-service }
+    restart: unless-stopped
+    environment: { API_URL: '${SYNC_API_URL:-http://server:4000}', API_KEY: '${SYNC_API_KEY:-}' }
+    volumes: [./sync-service/devices.json:/config/devices.json:ro, sync-data:/data]
+
+volumes: { db: {}, uploads: {}, sync-data: {} }

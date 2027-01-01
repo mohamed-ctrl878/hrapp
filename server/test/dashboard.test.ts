@@ -46,7 +46,7 @@ describe('GET /dashboard/kpis', () => {
     // 3 of the 4 people expected today came; leave, days off, and later shifts do not count against anyone
     expect(data.totals).toEqual({ employees: 7, present: 3, late: 1, absent: 1, onLeave: 1, attendanceRate: 75 });
     expect(data.branches.map((b: { id: string; employees: number; attendanceRate: number }) => [b.id, b.employees, b.attendanceRate])).toEqual([[cairo.id, 6, 66.7], [alex.id, 1, 100]]);
-    expect(data.departments).toContainEqual(expect.objectContaining({ id: sales.id, employees: 2, present: 2, late: 1, attendanceRate: 100 }));
+    expect(data.departments).toContainEqual(expect.objectContaining({ id: sales.id, branch: { name: cairo.name, nameEn: null }, employees: 2, present: 2, late: 1, attendanceRate: 100 }));
     expect(data.departments).toContainEqual(expect.objectContaining({ id: null, employees: 5 }));
   });
 

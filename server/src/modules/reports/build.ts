@@ -176,8 +176,8 @@ export const payslipDocument = (p: Prisma.PayslipGetPayload<{ include: typeof pa
   const t = labels(lang), n = nameIn(lang);
   const label = (l: PayLine) => {
     const name = l.label ? n({ name: l.label, nameEn: l.labelEn ?? null })! : t.payLine[l.kind];
-    const unit = l.kind === 'OVERTIME' || l.kind === 'LATENESS' ? t.minute : t.day;
-    return `${l.kind === 'PENALTY' ? `${t.payLine.PENALTY}: ` : ''}${name}${l.quantity ? ` (${l.quantity} ${unit})` : ''}`;
+    const unit = l.kind === 'OVERTIME' || l.kind === 'LATENESS' ? t.minutesUnit : t.daysUnit;
+    return `${l.kind === 'PENALTY' ? `${t.payLine.PENALTY}: ` : ''}${name}${l.quantity ? ` (${unit}: ${l.quantity})` : ''}`;
   };
   const pick = (earning: boolean) => linesOf(p.lines).filter((l) => isEarning(l.kind) === earning).map((l): [string, number] => [label(l), l.amount]);
   return {

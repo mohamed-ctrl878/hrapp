@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/uploads
+**/coverage
+.git
+backups
+deploy/certs
+sync-service/data
+sync-service/devices.json

@@ -13,7 +13,7 @@ import { formatDate, formatDateTime, formatDay, formatNumber, formatPercent, for
 import { branchSource, localName, type Named } from '../lib/options';
 
 interface Counts { employees: number; present: number; late: number; absent: number; onLeave: number; attendanceRate: number | null }
-interface Group extends Counts { id: string | null; name: string | null; nameEn: string | null }
+interface Group extends Counts { id: string | null; name: string | null; nameEn: string | null; branch?: Omit<Named, 'id'> | null }
 interface Data {
   date: string; updatedAt: string; totals: Counts; branches: Group[]; departments: Group[];
   trend: { date: string; present: number; absent: number; attendanceRate: number | null }[];
@@ -48,7 +48,9 @@ export default function Dashboard() {
   const path = `/dashboard/kpis${query(filters)}`;
   const { data, error } = useQuery({ queryKey: [path], queryFn: () => api.get<Data>(path), refetchInterval: 30_000 });
 
-  const nameOf = (g: Group) => (g.name ? localName({ id: '', name: g.name, nameEn: g.nameEn }) : t('dashboard.noDepartment'));
+  const severalBranches = (data?.branches.length ?? 0) > 1;
+  const nameOf = (g: Group) =>
+    g.name ? localName({ id: '', name: g.name, nameEn: g.nameEn }) + (g.branch && severalBranches ? ` · ${localName({ id: '', ...g.branch })}` : '') : t('dashboard.noDepartment');
   const tip = (c: { present: number; absent: number; attendanceRate: number | null }) =>
     c.attendanceRate === null ? t('dashboard.noWork') : `${formatPercent(c.attendanceRate)} · ${t('dashboard.presentShort')} ${formatNumber(c.present)} · ${t('dashboard.absentShort')} ${formatNumber(c.absent)}`;
 
@@ -97,7 +99,7 @@ export default function Dashboard() {
                 { key: 'rate', label: t('dashboard.rate'), numeric: true, render: (d) => formatPercent(d.attendanceRate) },
               ]} />} />
             <Alerts alerts={data.alerts} />
-            {data.branches.length > 1 && groupCard(t('dashboard.byBranch'), data.branches)}
+            {severalBranches && groupCard(t('dashboard.byBranch'), data.branches)}
             {groupCard(t('dashboard.byDepartment'), data.departments)}
           </div>
         </>

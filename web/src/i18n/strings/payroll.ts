@@ -5,7 +5,7 @@ export const payroll = defineStrings(
     payroll: {
       title: 'المرتبات', newRun: 'دورة جديدة', month: 'الشهر', employees: 'عدد الموظفين', earnings: 'المستحقات', deductions: 'الخصومات', net: 'الصافي', process: 'احتساب', reprocess: 'إعادة الاحتساب', processed: 'تم احتساب الدورة', lock: 'اعتماد وقفل', locked: 'تم قفل الدورة',
       lockBody: 'بعد القفل لا يمكن تعديل هذا الشهر أو حضوره، وتظهر القسائم للموظفين. لا يمكن التراجع.', back: 'كل الدورات', payslips: 'قسائم المرتب', payslip: 'قسيمة المرتب', open: 'عرض القسيمة', print: 'طباعة', withoutSalary: 'موظفون بلا مرتب محدد، ولم تُحتسب لهم قسائم:', shortfall: 'خصومات تجاوزت المستحقات',
-      salary: 'المرتب', base: 'المرتب الأساسي', setSalary: 'تحديد المرتب', effectiveMonth: 'يسري من شهر', history: 'سجل المرتب الأساسي', outsideBand: 'المرتب خارج نطاق الرتبة', components: 'البدلات والحوافز والاستقطاعات', componentType: 'النوع', amount: 'المبلغ', startMonth: 'أول شهر', endMonth: 'آخر شهر', endHint: 'اتركه فارغًا إذا كان مستمرًا', days: '{{count}} يوم', minutes: '{{count}} دقيقة', item: 'البند',
+      salary: 'المرتب', base: 'المرتب الأساسي', setSalary: 'تحديد المرتب', effectiveMonth: 'يسري من شهر', history: 'سجل المرتب الأساسي', outsideBand: 'المرتب خارج نطاق الرتبة', components: 'البدلات والحوافز والاستقطاعات', componentType: 'النوع', amount: 'المبلغ', startMonth: 'أول شهر', endMonth: 'آخر شهر', endHint: 'اتركه فارغًا إذا كان مستمرًا', days: 'الأيام: {{count}}', minutes: 'الدقائق: {{count}}', item: 'البند',
     },
     enums: {
       payrollStatus: { DRAFT: 'مسودة', PROCESSED: 'محتسبة', LOCKED: 'مقفلة' },
@@ -21,7 +21,7 @@ export const payroll = defineStrings(
     payroll: {
       title: 'Payroll', newRun: 'New payroll', month: 'Month', employees: 'Employees', earnings: 'Earnings', deductions: 'Deductions', net: 'Net pay', process: 'Calculate', reprocess: 'Calculate again', processed: 'Payroll calculated', lock: 'Approve and lock', locked: 'Payroll locked',
       lockBody: 'After locking, this month and its attendance cannot change, and employees can see their payslips. This cannot be undone.', back: 'All payrolls', payslips: 'Payslips', payslip: 'Payslip', open: 'View payslip', print: 'Print', withoutSalary: 'These employees have no salary set, so no payslip was made:', shortfall: 'Deductions beyond earnings',
-      salary: 'Salary', base: 'Base salary', setSalary: 'Set salary', effectiveMonth: 'Effective from', history: 'Base salary history', outsideBand: 'Outside the grade’s salary band', components: 'Allowances, incentives, and deductions', componentType: 'Type', amount: 'Amount', startMonth: 'First month', endMonth: 'Last month', endHint: 'Leave empty if it continues', days: '{{count}} days', minutes: '{{count}} minutes', item: 'Item',
+      salary: 'Salary', base: 'Base salary', setSalary: 'Set salary', effectiveMonth: 'Effective from', history: 'Base salary history', outsideBand: 'Outside the grade’s salary band', components: 'Allowances, incentives, and deductions', componentType: 'Type', amount: 'Amount', startMonth: 'First month', endMonth: 'Last month', endHint: 'Leave empty if it continues', days: 'days: {{count}}', minutes: 'minutes: {{count}}', item: 'Item',
     },
     enums: {
       payrollStatus: { DRAFT: 'Draft', PROCESSED: 'Calculated', LOCKED: 'Locked' },
