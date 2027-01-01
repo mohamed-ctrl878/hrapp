@@ -1,4 +1,4 @@
-import { Building2, CalendarClock, CalendarOff, Fingerprint, Gavel, History, type LucideIcon, Router, Settings, UserCog, UserRound, Users, Wallet } from 'lucide-react';
+import { Building2, CalendarClock, CalendarOff, Fingerprint, Gavel, History, LayoutDashboard, type LucideIcon, Router, Settings, UserCog, UserRound, Users, Wallet } from 'lucide-react';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
 import { type Scope, useAuth } from '../auth/AuthContext';
 
@@ -19,6 +19,7 @@ const STAFF: Scope[] = ['all', 'branch'];
 
 /** Menu order. Each page shows only to roles that hold its permission. */
 export const PAGES: PageDef[] = [
+  { path: '/dashboard', label: 'dashboard.title', permission: 'dashboard.read', icon: LayoutDashboard, component: lazy(() => import('./Dashboard')) },
   { path: '/employees', label: 'employees.title', permission: 'employees.read', scopes: STAFF, icon: Users, component: lazy(() => import('./Employees')), detail: EmployeeProfile },
   { path: '/me', label: 'employees.myProfile', permission: 'employees.read', scopes: ['self'], icon: UserRound, component: EmployeeProfile },
   { path: '/attendance', label: 'attendance.title', permission: 'attendance.read', scopes: STAFF, icon: Fingerprint, component: lazy(() => import('./Attendance')) },

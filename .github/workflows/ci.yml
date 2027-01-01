@@ -34,7 +34,12 @@ jobs:
         env: { POSTGRES_USER: hrms, POSTGRES_PASSWORD: hrms, POSTGRES_DB: hrms }
         ports: ['5440:5432']
         options: --health-cmd "pg_isready -U hrms" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6390:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      TEST_REDIS_URL: redis://localhost:6390
       DATABASE_URL: postgresql://hrms:hrms@localhost:5440/hrms
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +51,7 @@ jobs:
         run: npx prisma migrate deploy && npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
         working-directory: server
       - run: npm test -w server
+      - run: npm run test:perf -w server
       - run: npm run build -w server
 
   web:

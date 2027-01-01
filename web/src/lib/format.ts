@@ -16,3 +16,5 @@ export const formatMinutes = (m: number) => (m ? `${formatNumber(Math.floor(m / 
 /** Today as YYYY-MM-DD in the browser's time zone. */
 export const today = () => new Date().toLocaleDateString('en-CA');
 export const formatMonth = (v: string) => new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(v));
+export const formatPercent = (v: number | null) => (v === null ? '—' : new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 1 }).format(v / 100));
+export const formatDay = (v: string) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(new Date(v));

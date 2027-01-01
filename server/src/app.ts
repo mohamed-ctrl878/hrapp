@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { attendanceRoutes, employeeAttendanceRoute } from './modules/attendance/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { dashboardRoutes } from './modules/dashboard/routes.js';
 import { apiKeyRoutes, deviceRoutes, punchRoute } from './modules/devices/routes.js';
 import { employeeRoutes } from './modules/employees/routes.js';
 import { leaveBalanceRoutes, leaveRoutes, leaveTypeRoutes, permissionRoutes } from './modules/leaves/routes.js';
@@ -66,6 +67,7 @@ export const createApp = () => {
   api.use('/penalties', penaltyRoutes());
   api.use('/advances', advanceRoutes());
   api.use('/payroll', payrollRoutes());
+  api.use('/dashboard', dashboardRoutes());
   api.use('/shifts', shiftRoutes());
   api.use('/schedules', scheduleRoutes());
   api.use('/holidays', holidayRoutes());
