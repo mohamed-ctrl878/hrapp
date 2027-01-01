@@ -33,7 +33,7 @@ export const Layout = () => {
       <div className="main">
         <div className="topbar">
           <Button variant="ghost" className="menu-btn" aria-label={t('app.menu')} onClick={() => setOpenAt(pathname)}><Menu size={20} /></Button>
-          <div className="who"><strong>{user!.name}</strong><span className="muted">{t(`enums.role.${user!.role}`)}</span></div>
+          <div className="who"><strong dir="auto">{user!.name}</strong><span className="muted">{t(`enums.role.${user!.role}`)}</span></div>
           <NotificationBell />
           <Button variant="ghost" onClick={() => void switchLanguage()}><Languages size={17} />{t('app.switchLanguage')}</Button>
           <NavLink className="btn btn-ghost" to="/account" aria-label={t('account.title')} title={t('account.title')}><KeyRound size={17} /></NavLink>

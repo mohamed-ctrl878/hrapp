@@ -45,6 +45,8 @@ const toError = async (res: Response) => {
 const refresh = () =>
   (refreshing ??= send('/auth/refresh', 'POST')
     .then(async (res) => {
+      // A server that is restarting has not refused the session.
+      if (res.status >= 500) throw await toError(res);
       if (!res.ok) return false;
       accessToken = (await res.json()).data.accessToken;
       return true;

@@ -1,6 +1,7 @@
 import i18n from '../i18n';
 
-const locale = () => (i18n.language === 'ar' ? 'ar-EG' : 'en-GB');
+/** Arabic uses 0-9 as well, matching date inputs, employee codes, and exported files. */
+const locale = () => (i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB');
 
 /** Calendar dates arrive as YYYY-MM-DD at UTC midnight, so they are formatted in UTC. */
 export const formatDate = (v?: string | null) =>

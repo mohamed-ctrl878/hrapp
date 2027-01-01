@@ -27,7 +27,7 @@ it('calculates, explains, and locks a month', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'View payslip' }));
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByText('Housing')).toBeInTheDocument();
-  expect(dialog.getByText(/Absence \(1 days\)/)).toBeInTheDocument();
+  expect(dialog.getByText(/Absence \(days: 1\)/)).toBeInTheDocument();
   expect(dialog.getByText('8,700.00')).toBeInTheDocument();
   await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
 

@@ -75,3 +75,16 @@ jobs:
       - run: npm ci
       - run: npm test -w sync-service
       - run: npm run build -w sync-service
+
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the images
+        run: docker compose -p hrms-smoke --profile sync build
+        env: { POSTGRES_PASSWORD: build, JWT_SECRET: build }
+      - name: Start everything, sign in, back up, and restore
+        run: bash deploy/smoke-test.sh
+      - name: The sync service reaches its first line
+        run: docker run --rm --entrypoint node ghcr.io/mohamed-ctrl878/hrapp-sync-service:latest -e "import('node-zklib').then(() => import('./dist/adapter.js')).then(() => console.log('ok'))"

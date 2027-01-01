@@ -34,10 +34,11 @@ export const dashboard = async (branchId: string | null, now = new Date()) => {
   const empty = (): Counts => ({ employees: 0, present: 0, late: 0, absent: 0, onLeave: 0 });
   const total = empty();
   const byBranch = new Map(branches.map((b) => [b.id, { id: b.id, name: b.name, nameEn: b.nameEn, ...empty() }]));
-  const byDepartment = new Map<string, Counts & { id: string | null; name: string | null; nameEn: string | null }>();
+  // Branches often have departments of the same name, so each one carries its branch.
+  const byDepartment = new Map<string, Counts & { id: string | null; name: string | null; nameEn: string | null; branch: { name: string; nameEn: string | null } | null }>();
   for (const e of employees) {
     const d = e.department;
-    const department = byDepartment.get(d?.id ?? '') ?? { id: d?.id ?? null, name: d?.name ?? null, nameEn: d?.nameEn ?? null, ...empty() };
+    const department = byDepartment.get(d?.id ?? '') ?? { id: d?.id ?? null, name: d?.name ?? null, nameEn: d?.nameEn ?? null, branch: d ? { name: byBranch.get(e.branchId)!.name, nameEn: byBranch.get(e.branchId)!.nameEn } : null, ...empty() };
     byDepartment.set(d?.id ?? '', department);
     const day = dayOf.get(e.id);
     for (const c of [total, byBranch.get(e.branchId)!, department]) {

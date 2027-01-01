@@ -49,5 +49,5 @@ it('formats durations in both languages', async () => {
   await i18n.changeLanguage('en');
   expect([formatMinutes(0), formatMinutes(65)]).toEqual(['—', '1:05']);
   await i18n.changeLanguage('ar');
-  expect(formatMinutes(65)).toBe('١:٠٥');
+  expect(formatMinutes(65)).toBe('1:05');
 });
