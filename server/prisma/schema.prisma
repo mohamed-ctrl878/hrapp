@@ -36,6 +36,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   branch        Branch?        @relation(fields: [branchId], references: [id])
+  employee      Employee?      @relation(fields: [employeeId], references: [id])
   refreshTokens RefreshToken[]
 }
 
@@ -89,6 +90,7 @@ model Branch {
 
   departments Department[]
   users       User[]
+  employees   Employee[]
 }
 
 model Department {
@@ -99,7 +101,8 @@ model Department {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branch Branch @relation(fields: [branchId], references: [id])
+  branch    Branch     @relation(fields: [branchId], references: [id])
+  employees Employee[]
 
   @@unique([branchId, name])
 }
@@ -111,6 +114,8 @@ model Position {
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  employees Employee[]
 }
 
 model Grade {
@@ -122,4 +127,74 @@ model Grade {
   maxSalary Decimal? @db.Decimal(12, 2)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  employees Employee[]
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  SUSPENDED
+  ON_LEAVE
+  TERMINATED
+}
+
+model Employee {
+  id              String         @id @default(uuid()) @db.Uuid
+  /// Feeds generated employee codes.
+  seq             Int            @default(autoincrement())
+  code            String         @unique
+  name            String
+  nameEn          String?
+  nationalId      String         @unique
+  hireDate        DateTime       @db.Date
+  terminationDate DateTime?      @db.Date
+  status          EmployeeStatus @default(ACTIVE)
+  branchId        String         @db.Uuid
+  departmentId    String?        @db.Uuid
+  positionId      String?        @db.Uuid
+  gradeId         String?        @db.Uuid
+  managerId       String?        @db.Uuid
+  phone           String?
+  email           String?
+  address         String?
+  /// The user number on the branch's fingerprint device.
+  deviceUserId    String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  branch     Branch             @relation(fields: [branchId], references: [id])
+  department Department?        @relation(fields: [departmentId], references: [id])
+  position   Position?          @relation(fields: [positionId], references: [id])
+  grade      Grade?             @relation(fields: [gradeId], references: [id])
+  manager    Employee?          @relation("Manager", fields: [managerId], references: [id])
+  reports    Employee[]         @relation("Manager")
+  documents  EmployeeDocument[]
+  user       User?
+
+  @@unique([branchId, deviceUserId])
+  @@index([branchId, status])
+  @@index([departmentId])
+}
+
+enum DocumentType {
+  NATIONAL_ID
+  QUALIFICATION
+  CONTRACT
+  OTHER
+}
+
+model EmployeeDocument {
+  id         String       @id @default(uuid()) @db.Uuid
+  employeeId String       @db.Uuid
+  type       DocumentType
+  fileName   String
+  mimeType   String
+  size       Int
+  /// Random name inside the upload directory.
+  storedName String       @unique
+  createdAt  DateTime     @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
 }

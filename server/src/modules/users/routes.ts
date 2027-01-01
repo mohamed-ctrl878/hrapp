@@ -11,11 +11,20 @@ import { createUserSchema, updateUserSchema } from './schemas.js';
 
 const select = {
   id: true, email: true, name: true, role: true, language: true, isActive: true,
-  branchId: true, branch: { select: { id: true, name: true, nameEn: true } }, employeeId: true, lastLoginAt: true, createdAt: true,
+  branchId: true, branch: { select: { id: true, name: true, nameEn: true } }, employeeId: true, employee: { select: { code: true, name: true, nameEn: true } }, lastLoginAt: true, createdAt: true,
 } satisfies Prisma.UserSelect;
 
-const assertRoleLinks = (u: { role: Role; branchId?: string | null }) => {
+const assertRoleLinks = (u: { role: Role; branchId?: string | null; employeeId?: string | null }) => {
+  if (u.role === 'EMPLOYEE' && !u.employeeId) throw badRequest('EMPLOYEE_REQUIRED', 'An employee account needs an employee code');
   if (u.role === 'BRANCH_MANAGER' && !u.branchId) throw badRequest('BRANCH_REQUIRED', 'A branch manager needs a branch');
+};
+
+/** undefined leaves the link alone, null removes it. */
+const resolveEmployee = async (code: string | null | undefined) => {
+  if (!code) return code === undefined ? undefined : null;
+  const employee = await prisma.employee.findUnique({ where: { code }, select: { id: true } });
+  if (!employee) throw badRequest('EMPLOYEE_CODE_UNKNOWN', 'No employee has this code');
+  return employee.id;
 };
 
 export const userRoutes = () => {
@@ -36,7 +45,8 @@ export const userRoutes = () => {
   });
 
   router.post('/', async (req, res) => {
-    const { password, ...body } = createUserSchema.parse(req.body);
+    const { password, employeeCode, ...fields } = createUserSchema.parse(req.body);
+    const body = { ...fields, employeeId: await resolveEmployee(employeeCode) };
     assertRoleLinks(body);
     const passwordHash = await argon2.hash(password);
     const user = await prisma.$transaction(async (tx) => {
@@ -49,7 +59,9 @@ export const userRoutes = () => {
 
   router.put('/:id', async (req, res) => {
     const id = idParam(req.params);
-    const { password, ...body } = updateUserSchema.parse(req.body);
+    const { password, employeeCode, ...fields } = updateUserSchema.parse(req.body);
+    const employeeId = await resolveEmployee(employeeCode);
+    const body = { ...fields, ...(employeeId !== undefined && { employeeId }) };
     const before = await prisma.user.findUniqueOrThrow({ where: { id }, select });
     const next = { ...before, ...body };
     assertRoleLinks(next);

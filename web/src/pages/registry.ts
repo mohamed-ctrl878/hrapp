@@ -1,6 +1,6 @@
-import { Building2, History, type LucideIcon, Settings, UserCog } from 'lucide-react';
+import { Building2, History, type LucideIcon, Settings, UserCog, UserRound, Users } from 'lucide-react';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
-import { useAuth } from '../auth/AuthContext';
+import { type Scope, useAuth } from '../auth/AuthContext';
 
 export interface PageDef {
   path: string;
@@ -8,10 +8,19 @@ export interface PageDef {
   permission: string;
   icon: LucideIcon;
   component: LazyExoticComponent<ComponentType>;
+  /** Shown only when the permission has one of these scopes. */
+  scopes?: Scope[];
+  /** Page for one record, at `path/:id`. */
+  detail?: LazyExoticComponent<ComponentType>;
 }
+
+const EmployeeProfile = lazy(() => import('./EmployeeProfile'));
+const STAFF: Scope[] = ['all', 'branch'];
 
 /** Menu order. Each page shows only to roles that hold its permission. */
 export const PAGES: PageDef[] = [
+  { path: '/employees', label: 'employees.title', permission: 'employees.read', scopes: STAFF, icon: Users, component: lazy(() => import('./Employees')), detail: EmployeeProfile },
+  { path: '/me', label: 'employees.myProfile', permission: 'employees.read', scopes: ['self'], icon: UserRound, component: EmployeeProfile },
   { path: '/organization', label: 'org.title', permission: 'org.read', icon: Building2, component: lazy(() => import('./Organization')) },
   { path: '/users', label: 'users.title', permission: 'users.manage', icon: UserCog, component: lazy(() => import('./Users')) },
   { path: '/settings', label: 'settings.title', permission: 'settings.manage', icon: Settings, component: lazy(() => import('./Settings')) },
@@ -19,6 +28,9 @@ export const PAGES: PageDef[] = [
 ];
 
 export const usePages = () => {
-  const { can } = useAuth();
-  return PAGES.filter((p) => can(p.permission));
+  const { user } = useAuth();
+  return PAGES.filter((p) => {
+    const scope = user?.permissions[p.permission];
+    return scope && (!p.scopes || p.scopes.includes(scope));
+  });
 };

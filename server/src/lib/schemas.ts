@@ -9,3 +9,6 @@ export const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:
 export const offDaysSchema = z.array(z.number().int().min(0).max(6)).max(6).transform((d) => [...new Set(d)].sort());
 export const timezoneSchema = z.string().refine((z) => IANAZone.isValidZone(z), 'Unknown time zone');
 export const moneySchema = z.number().min(0).max(99_999_999).multipleOf(0.01);
+
+/** A calendar date, YYYY-MM-DD, stored as UTC midnight. */
+export const dateSchema = z.iso.date().transform((d) => new Date(`${d}T00:00:00.000Z`));

@@ -74,7 +74,7 @@ export const api = {
   post: async <T>(path: string, body: unknown = {}) => (await fetchEnvelope<T>(path, 'POST', body)).data,
   put: async <T>(path: string, body: unknown) => (await fetchEnvelope<T>(path, 'PUT', body)).data,
   patch: async <T>(path: string, body: unknown) => (await fetchEnvelope<T>(path, 'PATCH', body)).data,
-  delete: async (path: string) => void (await fetchEnvelope(path, 'DELETE')),
+  delete: async (path: string, body?: unknown) => void (await fetchEnvelope(path, 'DELETE', body)),
   /** Downloads through the authenticated client, since a plain link cannot carry the token. */
   download: async (path: string, filename: string) => {
     const url = URL.createObjectURL(await (await request(path, 'GET')).blob());
