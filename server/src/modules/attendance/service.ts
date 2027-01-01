@@ -3,7 +3,7 @@ import { addDays, eachDay } from '../../lib/dates.js';
 import { prisma } from '../../lib/prisma.js';
 import { loadPlanner } from '../schedules/plan.js';
 import { getSettings } from '../settings/service.js';
-import { boundary, computeDay } from './engine.js';
+import { boundary, computeDay, permissionInterval } from './engine.js';
 
 const CHUNK = 200;
 
@@ -21,13 +21,16 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
       async (tx) => {
         // Two recalculations of the same day must not interleave, or the older one could win.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(7201)`;
-        const [planOf, punches] = await Promise.all([
+        const approved = { employeeId: { in: ids }, status: 'APPROVED' as const };
+        const [planOf, punches, leaves, permissions] = await Promise.all([
           loadPlanner(chunk, addDays(from, -1), addDays(last, 1)),
           tx.attendancePunch.findMany({
             where: { employeeId: { in: ids }, timestamp: { gte: addDays(from, -2), lt: addDays(last, 3) } },
             orderBy: { timestamp: 'asc' },
             select: { employeeId: true, timestamp: true },
           }),
+          tx.leaveRequest.findMany({ where: { ...approved, startDate: { lte: last }, endDate: { gte: from } }, include: { leaveType: true } }),
+          tx.permissionRequest.findMany({ where: { ...approved, date: { gte: from, lte: last } } }),
         ]);
         const byEmployee = new Map<string, Date[]>();
         for (const p of punches) {
@@ -45,9 +48,14 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
             const plan = planOf(e, date);
             const opens = boundary(addDays(date, -1), planOf(e, addDays(date, -1)), plan, zone);
             const closes = boundary(date, plan, planOf(e, addDays(date, 1)), zone);
+            const leave = leaves.find((l) => l.employeeId === e.id && l.startDate <= date && date <= l.endDate);
             const result = computeDay({
               date, zone, plan, now,
               punches: (byEmployee.get(e.id) ?? []).filter((t) => t >= opens && t < closes),
+              leave: leave && { paid: leave.leaveType.isPaid },
+              permissions: permissions
+                .filter((p) => p.employeeId === e.id && p.date.getTime() === date.getTime())
+                .map((p) => permissionInterval(date, p, plan, zone)),
               overtimeThreshold: settings.overtimeThresholdMinutes,
             });
             if (result) rows.push({ employeeId: e.id, date, ...result });
