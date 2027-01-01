@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { Printer } from 'lucide-react';
+import { FileText, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { formatMoney, formatMonth } from '../lib/format';
 import { localName, type Named } from '../lib/options';
-import { Button, DataTable, ErrorNote, Modal } from './ui';
+import { Button, DataTable, ErrorNote, Modal, useErrorText, useToast } from './ui';
 
 interface Line { kind: string; amount: number; quantity?: number; label?: string; labelEn?: string | null }
 export interface Payslip {
@@ -16,7 +16,9 @@ const EARNINGS = ['BASE', 'ALLOWANCE', 'INCENTIVE', 'OVERTIME'];
 const IN_MINUTES = ['OVERTIME', 'LATENESS'];
 
 export const PayslipModal = ({ payslip: p, onClose }: { payslip: Payslip; onClose: () => void }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const errorText = useErrorText();
   const name = (l: Line) => {
     const label = l.label ? localName({ id: '', name: l.label, nameEn: l.labelEn }) : t(`enums.payLine.${l.kind}`);
     const quantity = l.quantity && ` (${t(IN_MINUTES.includes(l.kind) ? 'payroll.minutes' : 'payroll.days', { count: l.quantity })})`;
@@ -38,7 +40,7 @@ export const PayslipModal = ({ payslip: p, onClose }: { payslip: Payslip; onClos
       </div>
       <div className="payslip-net"><span>{t('payroll.net')}</span><strong>{formatMoney(p.net)}</strong></div>
       {Number(p.shortfall) > 0 && <p className="muted">{t('payroll.shortfall')}: {formatMoney(p.shortfall)}</p>}
-      <div className="form-actions no-print"><Button onClick={() => window.print()}><Printer size={16} />{t('payroll.print')}</Button></div>
+      <div className="form-actions no-print"><Button onClick={() => void api.download(`/reports/payslip/${p.id}?lang=${i18n.language}`, `payslip-${p.employee.code}-${p.run.month.slice(0, 7)}.pdf`).catch((e) => toast(errorText(e), 'bad'))}><FileText size={16} />PDF</Button><Button onClick={() => window.print()}><Printer size={16} />{t('payroll.print')}</Button></div>
     </Modal>
   );
 };

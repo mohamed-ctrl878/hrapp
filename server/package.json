@@ -16,8 +16,10 @@
     "db:generate": "prisma generate"
   },
   "dependencies": {
+    "@fontsource/cairo": "^5.3.1",
     "@node-rs/argon2": "^2.2.2",
     "@prisma/client": "^6.19.3",
+    "bidi-js": "^1.1.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "express": "^5.3.0",
@@ -26,10 +28,12 @@
     "jsonwebtoken": "^9.0.3",
     "luxon": "^3.7.2",
     "multer": "^2.5.0",
+    "pdfkit": "^0.21.0",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",
     "redis": "^6.4.0",
     "socket.io": "^4.8.4",
+    "write-excel-file": "^4.1.24",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -40,8 +44,10 @@
     "@types/luxon": "^3.7.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.20.8",
+    "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^7.2.1",
     "prisma": "^6.19.3",
+    "read-excel-file": "^9.3.35",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "tsx": "^4.23.18",
