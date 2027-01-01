@@ -26,7 +26,6 @@ const frame = (command: number, data = Buffer.alloc(0)) => {
   data.copy(b, 16);
   return b;
 };
-const pause = () => new Promise((r) => setTimeout(r, 15));
 
 /** Speaks the ZKTeco TCP protocol, so the real client library can be tested without a device. */
 export class FakeDevice {
@@ -40,7 +39,6 @@ export class FakeDevice {
     this.server = createServer((socket) => {
       this.sockets.add(socket);
       socket.on('close', () => this.sockets.delete(socket)).on('error', () => undefined);
-      let chain = Promise.resolve();
       let pending = Buffer.alloc(0);
       socket.on('data', (chunk) => {
         pending = Buffer.concat([pending, chunk]);
@@ -48,13 +46,13 @@ export class FakeDevice {
           const size = 8 + pending.readUInt32LE(4);
           const message = pending.subarray(8, size);
           pending = pending.subarray(size);
-          chain = chain.then(() => this.answer(socket, message.readUInt16LE(0), message.subarray(8)));
+          this.answer(socket, message.readUInt16LE(0), message.subarray(8));
         }
       });
     });
   }
 
-  private async answer(socket: Socket, command: number, data: Buffer) {
+  private answer(socket: Socket, command: number, data: Buffer) {
     const body = Buffer.concat(this.punches.map(record));
     const size = Buffer.alloc(4);
     size.writeUInt32LE(body.length);
@@ -70,10 +68,8 @@ export class FakeDevice {
     if (command === CMD.READY) {
       const start = data.readUInt32LE(0);
       const length = data.readUInt32LE(4);
-      await pause();
-      socket.write(frame(CMD.PREPARE, Buffer.alloc(8)));
-      await pause();
-      return void socket.write(frame(CMD.DATA, all.subarray(start, start + length)));
+      // Two messages in one write, the way a network may join them.
+      return void socket.write(Buffer.concat([frame(CMD.PREPARE, Buffer.alloc(8)), frame(CMD.DATA, all.subarray(start, start + length))]));
     }
     socket.write(frame(CMD.OK));
   }

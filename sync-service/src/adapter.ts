@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net';
 import type { DeviceConfig } from './config.js';
 
 export interface DeviceRecord {
@@ -20,8 +21,44 @@ interface ZkClient {
   createSocket(): Promise<void>;
   getAttendances(): Promise<{ data: { deviceUserId: string | number; recordTime: Date }[]; err?: unknown }>;
   disconnect(): Promise<void>;
+  /** Internal to node-zklib. Absent when it fell back to UDP. */
+  zklibTcp?: { socket: Socket | null };
 }
 export type ZkFactory = (ip: string, port: number, timeout: number) => Promise<ZkClient>;
+
+const MAGIC = Buffer.from([0x50, 0x50, 0x82, 0x7d]);
+const HEADER = 8;
+
+/**
+ * Hands the library one whole message per `data` event. It drops whatever follows the first message in an event,
+ * so when TCP delivered two together, reads of a large memory hung and failed.
+ */
+export const deliverWholeMessages = (socket: Socket) => {
+  const emit = socket.emit.bind(socket) as (event: string, ...args: unknown[]) => boolean;
+  let buffer = Buffer.alloc(0);
+  let scheduled = false;
+  const deliver = () => {
+    scheduled = false;
+    if (buffer.length < HEADER) return;
+    const known = buffer.subarray(0, MAGIC.length).equals(MAGIC);
+    const size = known ? HEADER + buffer.readUInt32LE(4) : buffer.length;
+    if (buffer.length < size) return;
+    const message = buffer.subarray(0, size);
+    buffer = buffer.subarray(size);
+    emit('data', message);
+    // One at a time, because the library attaches its next listener only after handling this one.
+    if (buffer.length && !scheduled) {
+      scheduled = true;
+      setImmediate(deliver);
+    }
+  };
+  socket.emit = ((event: string, ...args: unknown[]) => {
+    if (event !== 'data') return emit(event, ...args);
+    buffer = Buffer.concat([buffer, args[0] as Buffer]);
+    if (!scheduled) deliver();
+    return true;
+  }) as Socket['emit'];
+};
 
 const UDP_PORT = 5200;
 const defaultFactory: ZkFactory = async (ip, port, timeout) => {
@@ -42,6 +79,7 @@ export class ZkAdapter implements DeviceAdapter {
     const client = await this.create(device.ip, device.port, this.timeout);
     try {
       await client.createSocket();
+      if (client.zklibTcp?.socket) deliverWholeMessages(client.zklibTcp.socket);
       const { data, err } = await client.getAttendances();
       // A partial read comes back with both data and an error. Retrying is safer than trusting it.
       if (err) throw err;
