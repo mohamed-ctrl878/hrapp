@@ -30,7 +30,7 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
         const [planOf, punches, leaves, permissions] = await Promise.all([
           loadPlanner(chunk, addDays(from, -1), addDays(last, 1)),
           tx.attendancePunch.findMany({
-            where: { employeeId: { in: ids }, timestamp: { gte: addDays(from, -2), lt: addDays(last, 3) } },
+            where: { employeeId: { in: ids }, excludedAt: null, timestamp: { gte: addDays(from, -2), lt: addDays(last, 3) } },
             orderBy: { timestamp: 'asc' },
             select: { employeeId: true, timestamp: true },
           }),
@@ -61,6 +61,7 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
               permissions: permissions
                 .filter((p) => p.employeeId === e.id && p.date.getTime() === date.getTime())
                 .map((p) => permissionInterval(date, p, plan, zone)),
+              duplicateMinutes: settings.duplicatePunchMinutes,
               overtimeThreshold: settings.overtimeThresholdMinutes,
             });
             if (result) rows.push({ employeeId: e.id, date, ...result });

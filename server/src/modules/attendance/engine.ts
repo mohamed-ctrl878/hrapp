@@ -6,8 +6,6 @@ import type { DayPlan, PlannedShift } from '../schedules/plan.js';
 export interface Interval { start: Date; end: Date }
 
 const MIN = 60_000;
-/** A second punch this soon after the first is a double tap, not a check-out. */
-const DOUBLE_TAP_MINUTES = 5;
 /** How far before or after a shift a punch may be when the neighbouring day is off. */
 const EDGE_HOURS = 6;
 
@@ -19,7 +17,7 @@ export const shiftInterval = (date: Date, shift: Pick<PlannedShift, 'startTime' 
   end: at(shift.endTime > shift.startTime ? date : addDays(date, 1), shift.endTime, zone),
 });
 
-/** A permission at 02:00 during a 22:00–06:00 shift falls on the following morning. */
+/** A permission at 02:00 during a 22:00â€“06:00 shift falls on the following morning. */
 export const permissionInterval = (date: Date, p: { fromTime: string; toTime: string }, plan: DayPlan, zone: string): Interval => {
   const overnight = plan.type === 'WORK' && plan.shift.endTime <= plan.shift.startTime;
   const day = overnight && p.fromTime < plan.shift.startTime ? addDays(date, 1) : date;
@@ -55,6 +53,8 @@ export interface DayInput {
   leave?: { paid: boolean };
   /** Approved short permissions, which excuse late arrival and early departure. */
   permissions?: Interval[];
+  /** A punch this soon after check-in is a repeat, not a check-out. */
+  duplicateMinutes: number;
   overtimeThreshold: number;
   now: Date;
 }
@@ -80,7 +80,7 @@ export const computeDay = (d: DayInput): DayResult | null => {
 
   const checkIn = d.punches[0] ?? null;
   const last = d.punches.at(-1) ?? null;
-  const checkOut = checkIn && last && minutesBetween(checkIn, last) >= DOUBLE_TAP_MINUTES ? last : null;
+  const checkOut = checkIn && last && minutesBetween(checkIn, last) >= d.duplicateMinutes ? last : null;
   const span = checkIn && checkOut ? minutesBetween(checkIn, checkOut) : 0;
   const overtime = (m: number) => (m >= d.overtimeThreshold ? m : 0);
   const base: DayResult = {

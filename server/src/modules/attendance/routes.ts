@@ -108,13 +108,42 @@ export const attendanceRoutes = () => {
     res.status(201).json({ data: punches });
   });
 
-  /** Only manual entries can be removed. Device records are evidence. */
-  router.delete('/punches/:id', authorize('attendance.write'), async (req, res) => {
+  const editablePunch = async (req: Request) => {
     const punch = await prisma.attendancePunch.findFirst({ where: { id: idParam(req.params), employee: employeeScope(req) } });
     if (!punch) throw notFound('Punch');
-    if (punch.source !== 'MANUAL') throw conflict('DEVICE_PUNCH', 'Device records cannot be deleted');
     if (punch.employeeId === req.user.employeeId) throw badRequest('OWN_ATTENDANCE', 'You cannot correct your own attendance');
     await assertMonthsOpen(punch.timestamp);
+    return punch;
+  };
+
+  /** Leaves a mistaken punch out of the calculation, or takes it back in. The record is never lost. */
+  const setExcluded = async (req: Request, excludeReason: string | null) => {
+    const before = await editablePunch(req);
+    const after = await prisma.$transaction(async (tx) => {
+      const row = await tx.attendancePunch.update({
+        where: { id: before.id },
+        data: excludeReason ? { excludedAt: new Date(), excludedById: req.user.id, excludeReason } : { excludedAt: null, excludedById: null, excludeReason: null },
+      });
+      await audit(tx, req, { action: excludeReason ? 'EXCLUDE_PUNCH' : 'RESTORE_PUNCH', entity: 'Attendance', entityId: before.employeeId, before, after: row });
+      return row;
+    });
+    await recomputePunches([after]);
+    return after;
+  };
+
+  router.post('/punches/:id/exclude', authorize('attendance.write'), async (req, res) => {
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(req.body);
+    res.json({ data: await setExcluded(req, reason) });
+  });
+
+  router.post('/punches/:id/restore', authorize('attendance.write'), async (req, res) => {
+    res.json({ data: await setExcluded(req, null) });
+  });
+
+  /** Only manual entries can be removed. Device records are evidence. */
+  router.delete('/punches/:id', authorize('attendance.write'), async (req, res) => {
+    const punch = await editablePunch(req);
+    if (punch.source !== 'MANUAL') throw conflict('DEVICE_PUNCH', 'Device records cannot be deleted');
     await prisma.$transaction(async (tx) => {
       await tx.attendancePunch.delete({ where: { id: punch.id } });
       await audit(tx, req, { action: 'DELETE_PUNCH', entity: 'Attendance', entityId: punch.employeeId, before: punch });

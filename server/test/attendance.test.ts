@@ -39,6 +39,56 @@ describe('manual entries', () => {
     expect((await as(hr).delete(`/attendance/punches/${p.id}`).expect(409)).body.error.code).toBe('DEVICE_PUNCH');
   });
 
+  it('can leave a mistaken device punch out, and take it back', async () => {
+    const e = await createEmployee({ branchId: mine.id });
+    const at = (time: string) => prisma.attendancePunch.create({ data: { employeeId: e.id, timestamp: new Date(`${date}T${time}Z`), source: 'DEVICE' } });
+    await at('07:00:00');
+    await at('15:00:00');
+    const mistake = await at('17:30:00'); // walked past the device after leaving
+    await recomputeWhere({ id: e.id }, new Date(date), new Date(date));
+    expect(await dayOf(e.id)).toMatchObject({ checkOut: mistake.timestamp, overtimeMinutes: 150 });
+
+    const path = `/attendance/punches/${mistake.id}`;
+    await as(hr).post(`${path}/exclude`, {}).expect(400);
+    await as(self).post(`${path}/exclude`, { reason: 'Not mine' }).expect(403);
+    await as(hr).post(`${path}/exclude`, { reason: 'Walked past' }).expect(200);
+    expect(await dayOf(e.id)).toMatchObject({ status: 'PRESENT', checkOut: new Date(`${date}T15:00:00Z`), overtimeMinutes: 0 });
+    // recalculating does not bring it back, and the record is still there to see
+    await as(hr).post('/attendance/recalculate', { from: date, to: date }).expect(200);
+    expect((await dayOf(e.id))?.overtimeMinutes).toBe(0);
+    const punches = (await as(hr).get(`/attendance/punches?employeeId=${e.id}&date=${date}`)).body.data;
+    expect(punches[2]).toMatchObject({ id: mistake.id, excludeReason: 'Walked past', excludedById: hr.id });
+    expect(await prisma.auditLog.count({ where: { action: 'EXCLUDE_PUNCH', entityId: e.id } })).toBe(1);
+
+    await as(manager).post(`${path}/restore`).expect(200);
+    expect((await dayOf(e.id))?.overtimeMinutes).toBe(150);
+  });
+
+  it('refuses to exclude outside the branch, on oneself, or in a locked month', async () => {
+    const boss = await createEmployee({ branchId: mine.id });
+    const account = await createUser('BRANCH_MANAGER', { branchId: mine.id, employeeId: boss.id });
+    const at = (employeeId: string, t: string) => prisma.attendancePunch.create({ data: { employeeId, timestamp: new Date(t), source: 'DEVICE' } });
+    const exclude = (u: User, id: string) => as(u).post(`/attendance/punches/${id}/exclude`, { reason: 'Mistake' });
+    await exclude(manager, (await at(outsider.id, '2026-01-05T07:00:00Z')).id).expect(404);
+    expect((await exclude(account, (await at(boss.id, '2026-01-05T07:00:00Z')).id).expect(400)).body.error.code).toBe('OWN_ATTENDANCE');
+    const run = await prisma.payrollRun.create({ data: { month: new Date('2025-11-01'), status: 'LOCKED' } });
+    expect((await exclude(hr, (await at(boss.id, '2025-11-05T07:00:00Z')).id).expect(409)).body.error.code).toBe('MONTH_LOCKED');
+    await prisma.payrollRun.delete({ where: { id: run.id } });
+  });
+
+  it('treats punches as repeats for as long as the setting says', async () => {
+    const e = await createEmployee({ branchId: mine.id });
+    for (const t of ['07:00:00', '07:20:00']) await prisma.attendancePunch.create({ data: { employeeId: e.id, timestamp: new Date(`${date}T${t}Z`), source: 'DEVICE' } });
+    const admin = await createUser('SYSTEM_ADMIN');
+    const checkOutWith = async (duplicatePunchMinutes: number) => {
+      await as(admin).put('/settings', { duplicatePunchMinutes }).expect(200);
+      await recomputeWhere({ id: e.id }, new Date(date), new Date(date));
+      return (await dayOf(e.id))?.checkOut;
+    };
+    expect(await checkOutWith(30)).toBeNull();
+    expect(await checkOutWith(5)).toEqual(new Date(`${date}T07:20:00Z`));
+  });
+
   it('puts a lone check-out of a night shift on the next morning', async () => {
     const night = await createEmployee({ branchId: mine.id });
     const shift = await prisma.shift.create({ data: { name: 'Night', startTime: '22:00', endTime: '06:00' } });

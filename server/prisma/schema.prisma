@@ -303,6 +303,10 @@ model AttendancePunch {
   reason       String?
   createdById  String?     @db.Uuid
   createdAt    DateTime    @default(now())
+  /// Set when HR leaves a mistaken punch out of the calculation. The record itself stays.
+  excludedAt    DateTime?
+  excludedById  String?   @db.Uuid
+  excludeReason String?
 
   employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   device   Device?   @relation(fields: [deviceId], references: [id], onDelete: Restrict)
