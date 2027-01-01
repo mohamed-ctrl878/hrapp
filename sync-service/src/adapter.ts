@@ -9,7 +9,8 @@ export interface DeviceRecord {
 
 /** One method, so a model that speaks another protocol needs only a new adapter. */
 export interface DeviceAdapter {
-  readAll(device: DeviceConfig): Promise<DeviceRecord[]>;
+  /** Calls `onClock` with the device's current time, if the device tells it. */
+  readAll(device: DeviceConfig, onClock?: (clock: string) => void): Promise<DeviceRecord[]>;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -17,9 +18,21 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const wallClock = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 
+const CMD_GET_TIME = 201;
+const REPLY_OK = 2000;
+/** The device packs its clock into one number, counting every month as 31 days. */
+export const decodeClock = (reply: Buffer): string | null => {
+  if (reply.length < 12 || reply.readUInt16LE(0) !== REPLY_OK) return null;
+  let n = reply.readUInt32LE(8);
+  const take = (size: number) => { const part = n % size; n = Math.floor(n / size); return part; };
+  const [s, mi, h, d, mo] = [take(60), take(60), take(24), take(31) + 1, take(12) + 1];
+  return `${n + 2000}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}:${pad(s)}`;
+};
+
 interface ZkClient {
   createSocket(): Promise<void>;
   getAttendances(): Promise<{ data: { deviceUserId: string | number; recordTime: Date }[]; err?: unknown }>;
+  executeCmd?(command: number, data: string): Promise<Buffer>;
   disconnect(): Promise<void>;
   /** Internal to node-zklib. Absent when it fell back to UDP. */
   zklibTcp?: { socket: Socket | null };
@@ -75,11 +88,15 @@ const reason = (e: unknown): string => {
 export class ZkAdapter implements DeviceAdapter {
   constructor(private readonly timeout: number, private readonly create: ZkFactory = defaultFactory) {}
 
-  async readAll(device: DeviceConfig): Promise<DeviceRecord[]> {
+  async readAll(device: DeviceConfig, onClock?: (clock: string) => void): Promise<DeviceRecord[]> {
     const client = await this.create(device.ip, device.port, this.timeout);
     try {
       await client.createSocket();
       if (client.zklibTcp?.socket) deliverWholeMessages(client.zklibTcp.socket);
+      // Not every model answers this, and the records matter more. Asked first, because a device confirms the end
+      // of a long transfer with a reply that would be taken for the answer.
+      const clock = await client.executeCmd?.(CMD_GET_TIME, '').then(decodeClock).catch(() => null);
+      if (clock) onClock?.(clock);
       const { data, err } = await client.getAttendances();
       // A partial read comes back with both data and an error. Retrying is safer than trusting it.
       if (err) throw err;

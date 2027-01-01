@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.0
+The system reads each device's clock and warns when it is wrong, on the dashboard, on the Devices page, and by notification. Punches dated in the future are kept but not counted.
+
 ## 1.1.0
 HR can leave a mistaken device punch out of attendance, with a reason, and take it back. How long a repeat punch is ignored after check-in is now a setting.
 

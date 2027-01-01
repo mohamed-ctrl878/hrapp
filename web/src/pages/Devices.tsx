@@ -8,10 +8,10 @@ import { EntityForm } from '../components/form';
 import { Tabs } from '../components/Tabs';
 import { Badge, Button, DataTable, ErrorNote, Modal, PageHeader, useErrorText, useToast } from '../components/ui';
 import { api } from '../lib/api';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { clockError, formatDateTime, formatNumber } from '../lib/format';
 import { branchSource, localName, type Named } from '../lib/options';
 
-interface Device { id: string; name: string; ip: string; port: number; branch: Named; isActive: boolean; isOnline: boolean; lastSeenAt: string | null; lastError: string | null }
+interface Device { id: string; name: string; ip: string; port: number; branch: Named; isActive: boolean; isOnline: boolean; lastSeenAt: string | null; lastError: string | null; clockOffsetMinutes?: number | null }
 interface Key { id: string; name: string; prefix: string; lastUsedAt: string | null; revokedAt: string | null }
 interface Unmatched { id: string; device?: { name: string; branch: Named }; deviceUserId: string; count: number; lastPunch: string }
 
@@ -28,6 +28,11 @@ const DeviceList = () => {
         { key: 'branch', label: t('org.branch'), render: (d) => localName(d.branch) },
         { key: 'ip', label: t('devices.ip'), render: (d) => <bdi dir="ltr">{d.ip}:{d.port}</bdi> },
         { key: 'isOnline', label: t('common.status'), render: (d) => (d.isActive ? <span title={d.lastError ?? undefined}><Badge tone={d.isOnline ? 'good' : 'bad'}>{t(d.isOnline ? 'devices.online' : 'devices.offline')}</Badge></span> : <Badge>{t('common.inactive')}</Badge>) },
+        { key: 'clockOffsetMinutes', label: t('devices.clock'), render: (d) => {
+          if (!d.clockOffsetMinutes) return '—';
+          const { key, time } = clockError(d.clockOffsetMinutes);
+          return <span title={t('devices.clockHint')}><Badge tone="bad">{t(key, { time })}</Badge></span>;
+        } },
         { key: 'lastSeenAt', label: t('devices.lastSeen'), render: (d) => (d.lastSeenAt ? formatDateTime(d.lastSeenAt) : t('devices.never')) },
         ...(canManage ? [{ key: 'id', label: t('devices.id'), render: (d: Device) => <code className="select-all">{d.id}</code> }] : []),
       ]}

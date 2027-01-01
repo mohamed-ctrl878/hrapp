@@ -1,7 +1,7 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import type { AddressInfo } from 'node:net';
 
-const CMD = { CONNECT: 1000, EXIT: 1001, PREPARE: 1500, DATA: 1501, FREE: 1502, REQUEST: 1503, READY: 1504, OK: 2000 };
+const CMD = { CONNECT: 1000, EXIT: 1001, TIME: 201, PREPARE: 1500, DATA: 1501, FREE: 1502, REQUEST: 1503, READY: 1504, OK: 2000 };
 const SESSION = 0x1234;
 
 export interface Punch { user: string; time: string }
@@ -31,6 +31,8 @@ const frame = (command: number, data = Buffer.alloc(0)) => {
 export class FakeDevice {
   /** Accepts connections but never answers a request for records. */
   silent = false;
+  /** What the device's own clock shows. A device without one answers with no time. */
+  clock?: string;
   reads = 0;
   private server: Server;
   private sockets = new Set<Socket>();
@@ -57,6 +59,11 @@ export class FakeDevice {
     const size = Buffer.alloc(4);
     size.writeUInt32LE(body.length);
     const all = Buffer.concat([size, body]);
+    if (command === CMD.TIME && this.clock) {
+      const time = Buffer.alloc(4);
+      time.writeUInt32LE(encodeTime(this.clock));
+      return void socket.write(frame(CMD.OK, time));
+    }
     if (command === CMD.REQUEST) {
       if (this.silent) return;
       this.reads += 1;
@@ -69,7 +76,10 @@ export class FakeDevice {
       const start = data.readUInt32LE(0);
       const length = data.readUInt32LE(4);
       // Two messages in one write, the way a network may join them.
-      return void socket.write(Buffer.concat([frame(CMD.PREPARE, Buffer.alloc(8)), frame(CMD.DATA, all.subarray(start, start + length))]));
+      const messages = [frame(CMD.PREPARE, Buffer.alloc(8)), frame(CMD.DATA, all.subarray(start, start + length))];
+      // A real device confirms the end of a transfer, and the library takes that for the answer to its next command.
+      if (start + length >= all.length) messages.push(frame(CMD.OK));
+      return void socket.write(Buffer.concat(messages));
     }
     socket.write(frame(CMD.OK));
   }

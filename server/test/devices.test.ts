@@ -1,4 +1,5 @@
 import type { Branch, Device, User } from '@prisma/client';
+import { DateTime } from 'luxon';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
@@ -87,6 +88,9 @@ describe('receiving punches', () => {
   it('rejects future times from a wrong clock without losing the rest', async () => {
     const res = await send({ punches: [punch('7', '2099-01-01T09:00:00'), punch('7', '2026-01-08T09:00:00')] }).expect(200);
     expect(res.body.data).toMatchObject({ inserted: 1, rejected: 1 });
+    // it stays on record without counting, even if the device is read again
+    expect(await prisma.attendancePunch.findFirstOrThrow({ where: { timestamp: { gt: new Date('2098-01-01') } } })).toMatchObject({ excludeReason: 'DEVICE_CLOCK', excludedById: null });
+    expect((await send({ punches: [punch('7', '2099-01-01T09:00:00')] })).body.data).toMatchObject({ inserted: 0, duplicates: 1, rejected: 0 });
     await send({ punches: [punch('7', 'yesterday')] }).expect(400);
   });
 });
@@ -104,6 +108,40 @@ describe('device status', () => {
     const gone = await markSilentDevicesOffline(new Date(Date.now() + 6 * 60_000));
     expect(gone.map((d) => d.id)).toContain(device.id);
     expect((await state()).isOnline).toBe(false);
+  });
+
+  it('warns once when the device clock is wrong, until it is right again', async () => {
+    const clock = (minutes: number) => DateTime.now().setZone(branch.timezone).plus({ minutes }).toFormat("yyyy-MM-dd'T'HH:mm:ss");
+    const warnings = () => prisma.notification.findMany({ where: { userId: admin.id, type: { startsWith: 'DEVICE_CLOCK' } }, orderBy: { createdAt: 'asc' } });
+    await send({ clock: clock(0) }).expect(200);
+    const start = (await warnings()).length;
+    expect((await state()).clockOffsetMinutes).toBeNull();
+    await send({ clock: clock(3) }); // ordinary drift
+    expect((await state()).clockOffsetMinutes).toBeNull();
+    await send({ clock: clock(60) });
+    await send({ clock: clock(60) });
+    await send({}); // a report without a clock proves nothing
+    expect((await state()).clockOffsetMinutes).toBe(60);
+    expect((await as(hr).get('/dashboard/kpis')).body.data.alerts.wrongClocks).toEqual([expect.objectContaining({ id: device.id, clockOffsetMinutes: 60 })]);
+    await send({ clock: clock(0) });
+    expect((await state()).clockOffsetMinutes).toBeNull();
+    await send({ clock: clock(-90) });
+    expect((await warnings()).slice(start).map((n) => [n.type, n.data])).toEqual([
+      ['DEVICE_CLOCK_AHEAD', expect.objectContaining({ minutes: 60 })], ['DEVICE_CLOCK_BEHIND', expect.objectContaining({ minutes: 90 })],
+    ]);
+    await as(admin).put('/settings', { deviceClockToleranceMinutes: 60 }).expect(200);
+    await send({ clock: clock(-50) });
+    expect((await state()).clockOffsetMinutes).toBeNull();
+    await as(admin).put('/settings', { deviceClockToleranceMinutes: 5 }).expect(200);
+  });
+
+  it('does not count punches made while the clock ran ahead, even after the time has passed', async () => {
+    const e = await createEmployee({ branchId: branch.id, deviceUserId: '61' });
+    const ahead = DateTime.now().setZone(branch.timezone).plus({ hours: 1 }).toFormat("yyyy-MM-dd'T'HH:mm:ss");
+    expect((await send({ punches: [punch('61', ahead)] })).body.data).toMatchObject({ inserted: 0, rejected: 1 });
+    expect((await state()).clockOffsetMinutes).toBe(60);
+    expect(await prisma.attendancePunch.count({ where: { employeeId: e.id, excludedAt: { not: null } } })).toBe(1);
+    expect(await prisma.attendanceDay.count({ where: { employeeId: e.id, checkIn: { not: null } } })).toBe(0);
   });
 
   it('passes "sync now" to the service until a full read is done', async () => {

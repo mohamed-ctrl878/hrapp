@@ -9,7 +9,7 @@ const group = (i: number) => ({ ...counts, id: `d${i}`, name: `Dept ${i}`, nameE
 const data = {
   date: '2026-01-14', updatedAt: '2026-01-14T09:00:00Z', totals: counts, branches: [{ ...counts, id: 'b1', name: 'Cairo', nameEn: null }], departments: Array.from({ length: 10 }, (_, i) => group(i)),
   trend: Array.from({ length: 14 }, (_, i) => ({ date: `2026-01-${String(i + 1).padStart(2, '0')}`, present: 7, absent: 1, attendanceRate: i === 1 ? null : 87.5 })),
-  alerts: { offlineDevices: [{ id: 'x', name: 'Gate', lastSeenAt: null, branch: { id: 'b1', name: 'Cairo' } }], pendingLeaves: 3, pendingPermissions: 0, pendingPenalties: 0 },
+  alerts: { wrongClocks: [{ id: 'y', name: 'Lobby', clockOffsetMinutes: 60, branch: { id: 'b1', name: 'Cairo' } }], offlineDevices: [{ id: 'x', name: 'Gate', lastSeenAt: null, branch: { id: 'b1', name: 'Cairo' } }], pendingLeaves: 3, pendingPermissions: 0, pendingPenalties: 0 },
 };
 
 it('opens first for HR, with totals, alerts, and charts that also read as tables', async () => {
@@ -18,6 +18,7 @@ it('opens first for HR, with totals, alerts, and charts that also read as tables
     'POST /auth/refresh': () => session({ 'dashboard.read': 'all', 'employees.read': 'all', 'org.read': 'all' }), 'GET /dashboard/kpis': () => ({ data }), 'GET /branch-options': () => list([{ id: 'b1', name: 'Cairo' }]),
   });
   render(<App />);
+  expect(await screen.findByText(/Wrong device clock: Lobby, Cairo branch/)).toHaveTextContent('Clock 1:00 ahead');
   expect((await screen.findByText('Present today')).nextSibling).toHaveTextContent('7');
   const alerts = within(screen.getByRole('region', { name: 'Needs attention' }));
   expect(alerts.getByRole('link', { name: /Leave requests waiting/ })).toHaveAttribute('href', '/leaves');

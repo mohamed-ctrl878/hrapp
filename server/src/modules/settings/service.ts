@@ -10,6 +10,8 @@ export const settingsSchema = z.object({
   overtimeRate: z.number().min(0).max(5).default(1.5),
   /** A punch this soon after check-in is a repeat, not a check-out. */
   duplicatePunchMinutes: z.number().int().min(1).max(240).default(5),
+  /** A device clock further off than this raises a warning, and its punches from the future do not count. */
+  deviceClockToleranceMinutes: z.number().int().min(1).max(60).default(5),
   /** Overtime shorter than this is ignored. */
   overtimeThresholdMinutes: z.number().int().min(0).max(240).default(30),
   /** Days of pay lost for each day of absence without leave. */

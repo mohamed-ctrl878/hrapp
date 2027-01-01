@@ -13,6 +13,9 @@ export const formatTime = (v?: string | null, timeZone?: string) =>
 export const formatNumber = (v: number | string | null | undefined, digits = 0) =>
   v === null || v === undefined ? '—' : new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 0) }).format(Number(v));
 export const formatMoney = (v: number | string | null | undefined) => formatNumber(v, 2);
+/** How far a device clock is off, as a translation key and its value. */
+export const clockError = (minutes: number) => ({ key: minutes > 0 ? 'devices.clockAhead' : 'devices.clockBehind', time: formatMinutes(Math.abs(minutes)) });
+
 export const formatMinutes = (m: number) => (m ? `${formatNumber(Math.floor(m / 60))}:${String(m % 60).padStart(2, '0').replace(/\d/g, (d) => formatNumber(+d))}` : '—');
 /** Today as YYYY-MM-DD in the browser's time zone. */
 export const today = () => new Date().toLocaleDateString('en-CA');

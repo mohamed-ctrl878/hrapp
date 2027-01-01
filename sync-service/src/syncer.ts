@@ -31,11 +31,11 @@ export class Syncer {
 
   private statePath = (id: string) => join(this.o.dataDir, `state-${id}.json`);
 
-  private async readDevice(device: DeviceConfig): Promise<DeviceRecord[]> {
+  private async readDevice(device: DeviceConfig, onClock: (clock: string) => void): Promise<DeviceRecord[]> {
     const attempts = this.o.attempts ?? 3;
     for (let i = 1; ; i++) {
       try {
-        return await this.o.adapter.readAll(device);
+        return await this.o.adapter.readAll(device, onClock);
       } catch (e) {
         if (i >= attempts) throw e;
         await sleep((this.o.retryDelayMs ?? 2000) * 2 ** (i - 1));
@@ -47,8 +47,9 @@ export class Syncer {
   async poll(device: DeviceConfig): Promise<void> {
     const full = this.fullRequested.has(device.id);
     let records: DeviceRecord[];
+    let clock: { shown: string; at: number } | undefined;
     try {
-      records = await this.readDevice(device);
+      records = await this.readDevice(device, (shown) => (clock = { shown, at: Date.now() }));
     } catch (e) {
       const error = (e as Error).message;
       this.o.log.warn({ device: device.id, error }, 'Device unreachable');
@@ -76,7 +77,9 @@ export class Syncer {
     const sent = await this.flush();
     if (fresh.length) this.o.log.info({ device: device.id, records: fresh.length }, 'Queued new records');
     if (sent && full) this.fullRequested.delete(device.id);
-    await this.report({ deviceId: device.id, ...(sent && full && { fullSyncDone: true }) });
+    // Sending a long backlog takes time, which is not the clock's fault.
+    const now = clock && new Date(Date.parse(`${clock.shown}Z`) + Date.now() - clock.at).toISOString().slice(0, 19);
+    await this.report({ deviceId: device.id, ...(now && { clock: now }), ...(sent && full && { fullSyncDone: true }) });
   }
 
   /** Heartbeats are not queued: an old one says nothing. */
@@ -107,7 +110,7 @@ export class Syncer {
       try {
         const result = await this.o.send(batch);
         await this.o.queue.remove(name);
-        if (result.rejected) this.o.log.warn({ device: batch.deviceId, rejected: result.rejected }, 'Records dated in the future: check the device clock');
+        if (result.rejected) this.o.log.warn({ device: batch.deviceId, rejected: result.rejected }, 'Records dated in the future were set aside: check the device clock');
         if (result.syncRequested) this.fullRequested.add(batch.deviceId);
       } catch (e) {
         if (!(e instanceof ApiFailure)) throw e;

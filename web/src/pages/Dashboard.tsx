@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarOff, CircleCheck, Clock, Gavel, type LucideIcon, WifiOff } from 'lucide-react';
+import { CalendarOff, CircleCheck, Clock, ClockAlert, Gavel, type LucideIcon, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -9,7 +9,7 @@ import { FilterBar } from '../components/CrudPage';
 import { Stat } from '../components/EmployeeAttendance';
 import { DataTable, ErrorNote, PageHeader } from '../components/ui';
 import { api, query } from '../lib/api';
-import { formatDate, formatDateTime, formatDay, formatNumber, formatPercent, formatTime } from '../lib/format';
+import { clockError, formatDate, formatDateTime, formatDay, formatNumber, formatPercent, formatTime } from '../lib/format';
 import { branchSource, localName, type Named } from '../lib/options';
 
 interface Counts { employees: number; present: number; late: number; absent: number; onLeave: number; attendanceRate: number | null }
@@ -17,7 +17,7 @@ interface Group extends Counts { id: string | null; name: string | null; nameEn:
 interface Data {
   date: string; updatedAt: string; totals: Counts; branches: Group[]; departments: Group[];
   trend: { date: string; present: number; absent: number; attendanceRate: number | null }[];
-  alerts: { offlineDevices: (Named & { lastSeenAt: string | null; branch: Named })[]; pendingLeaves: number; pendingPermissions: number; pendingPenalties: number };
+  alerts: { offlineDevices: (Named & { lastSeenAt: string | null; branch: Named })[]; wrongClocks: (Named & { clockOffsetMinutes: number; branch: Named })[]; pendingLeaves: number; pendingPermissions: number; pendingPenalties: number };
 }
 const MAX_BARS = 8;
 
@@ -28,13 +28,23 @@ const Alerts = ({ alerts }: { alerts: Data['alerts'] }) => {
     { key: 'pendingLeaves', to: '/leaves', icon: CalendarOff }, { key: 'pendingPermissions', to: '/leaves?tab=permissions', icon: Clock }, { key: 'pendingPenalties', to: '/penalties', icon: Gavel },
   ];
   const open = waiting.filter((w) => alerts[w.key] > 0);
+  const devices = [
+    ...alerts.wrongClocks.map((d) => {
+      const { key, time } = clockError(d.clockOffsetMinutes);
+      return { id: `clock-${d.id}`, icon: ClockAlert, title: t('dashboard.wrongClock', { name: d.name, branch: localName(d.branch) }), detail: t(key, { time }) };
+    }),
+    ...alerts.offlineDevices.map((d) => ({
+      id: d.id, icon: WifiOff, title: t('dashboard.offline', { name: d.name, branch: localName(d.branch) }),
+      detail: d.lastSeenAt ? t('dashboard.lastSeen', { time: formatDateTime(d.lastSeenAt) }) : t('dashboard.neverSeen'),
+    })),
+  ];
   return (
     <section className="card alerts" aria-label={t('dashboard.alerts')}>
       <h2>{t('dashboard.alerts')}</h2>
-      {open.length + alerts.offlineDevices.length === 0 && <p className="muted alert-row"><CircleCheck size={18} />{t('dashboard.allClear')}</p>}
-      {alerts.offlineDevices.map((d) => {
-        const text = <><WifiOff size={18} /><span>{t('dashboard.offline', { name: d.name, branch: localName(d.branch) })}<small>{d.lastSeenAt ? t('dashboard.lastSeen', { time: formatDateTime(d.lastSeenAt) }) : t('dashboard.neverSeen')}</small></span></>;
-        return can('devices.read') ? <Link key={d.id} className="alert-row alert-bad" to="/devices">{text}</Link> : <p key={d.id} className="alert-row alert-bad">{text}</p>;
+      {open.length + devices.length === 0 && <p className="muted alert-row"><CircleCheck size={18} />{t('dashboard.allClear')}</p>}
+      {devices.map(({ id, icon: Icon, title, detail }) => {
+        const text = <><Icon size={18} /><span>{title}<small>{detail}</small></span></>;
+        return can('devices.read') ? <Link key={id} className="alert-row alert-bad" to="/devices">{text}</Link> : <p key={id} className="alert-row alert-bad">{text}</p>;
       })}
       {open.map(({ key, to, icon: Icon }) => <Link key={key} className="alert-row" to={to}><Icon size={18} /><span>{t(`dashboard.${key}`)}</span><strong>{formatNumber(alerts[key])}</strong></Link>)}
     </section>

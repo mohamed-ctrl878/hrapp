@@ -37,7 +37,9 @@ The sync service must run where it can reach the devices on TCP port 4370, often
 
 An employee is linked to punches by the device user number on their profile. Punches from numbers nobody has are kept and listed on the Devices page. If the API is unreachable, punches wait on disk.
 
-> The service is tested against an emulator of the device protocol, not yet against a physical device. Try it with one device before relying on it for payroll.
+Set each device to the branch's local time, and check it when daylight saving time changes. The system warns when a device clock is off by more than the limit under Settings, and does not count punches dated in the future.
+
+> Reading records and the clock has been tried on one physical device. Models differ, so try yours before relying on it for payroll. Devices protected by a Comm Key are not supported.
 
 ### Backups
 

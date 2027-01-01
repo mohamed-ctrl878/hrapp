@@ -41,7 +41,7 @@ const Punches = ({ day, onClose }: { day: AttendanceDay; onClose: () => void }) 
             { key: 'timestamp', label: t('audit.when'), render: (p) => formatDateTime(p.timestamp, day.employee.branch.timezone) },
             { key: 'source', label: t('attendance.source'), render: (p) => t(`enums.punchSource.${p.source}`) },
             { key: 'excludedAt', label: t('common.status'), render: (p) => <Badge tone={p.excludedAt ? 'bad' : 'good'}>{t(p.excludedAt ? 'attendance.excluded' : 'attendance.counted')}</Badge> },
-            { key: 'reason', label: t('common.reason'), render: (p) => p.excludeReason ?? p.reason ?? '—' },
+            { key: 'reason', label: t('common.reason'), render: (p) => (p.excludeReason === 'DEVICE_CLOCK' ? t('attendance.clockReason') : (p.excludeReason ?? p.reason ?? '—')) },
           ]}
           actions={canWrite ? (p) => (p.excludedAt
             ? <Button variant="ghost" aria-label={t('attendance.restore')} title={t('attendance.restore')} onClick={() => act(api.post(`/attendance/punches/${p.id}/restore`))}><Undo2 size={16} /></Button>
