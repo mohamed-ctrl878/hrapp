@@ -16,3 +16,5 @@ export const departmentSource = {
   path: (v: Record<string, unknown>) => (v.branchId ? `/departments?pageSize=100&branchId=${String(v.branchId)}` : null),
   label: (r: Named) => localName(r),
 };
+
+export const employeeSource = { path: '/employees?pageSize=100', label: (e: Named & { code: string }) => `${localName(e)} · ${e.code}` };

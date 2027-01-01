@@ -1,9 +1,12 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll } from 'vitest';
 import { urlFor, workerDb } from './db.js';
 
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = urlFor(workerDb(process.env.VITEST_POOL_ID ?? '1'));
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-00';
+process.env.UPLOAD_DIR = join(tmpdir(), 'hrms-test-uploads');
 delete process.env.REDIS_URL;
 
 const { prisma } = await import('../src/lib/prisma.js');

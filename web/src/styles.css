@@ -93,3 +93,6 @@ tbody tr:hover { background: #fafbfa; } tbody tr:last-child td { border-bottom: 
 .tabs button { padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .tabs button[aria-selected='true'] { color: var(--brand); border-color: var(--brand); }
 [role='tabpanel'] .section-head { margin-top: 0; }
+main a { color: var(--brand); font-weight: 600; text-underline-offset: 3px; }
+.back { margin-bottom: 8px; }
+.details { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; margin: 0; } .details dt { color: var(--muted); font-size: 0.85rem; } .details dd { margin: 0; font-weight: 600; }

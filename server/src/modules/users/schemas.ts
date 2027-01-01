@@ -10,6 +10,8 @@ export const userBase = z.object({
   language: z.enum(['ar', 'en']).default('ar'),
   isActive: z.boolean().default(true),
   branchId: z.uuid().nullish(),
+  /** Links the account to an employee. A code, because system admins cannot browse employees. */
+  employeeCode: z.string().trim().nullish(),
 });
 
 export const createUserSchema = userBase.extend({ password: passwordSchema });

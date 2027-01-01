@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
@@ -18,6 +19,9 @@ const normalize = (err: unknown): AppError | undefined => {
     if (err.code === 'P2002') return new AppError(409, 'DUPLICATE', 'A record with these values already exists', err.meta?.target);
     if (err.code === 'P2003') return new AppError(409, 'REFERENCE_CONFLICT', 'The record is linked to other data, or refers to data that does not exist');
     if (err.code === 'P2025') return new AppError(404, 'NOT_FOUND', 'Record not found');
+  }
+  if (err instanceof MulterError) {
+    return err.code === 'LIMIT_FILE_SIZE' ? new AppError(413, 'FILE_TOO_LARGE', 'The file is too large') : new AppError(400, 'BAD_REQUEST', err.message);
   }
   // body-parser errors carry an HTTP status
   const status = (err as { status?: unknown })?.status;

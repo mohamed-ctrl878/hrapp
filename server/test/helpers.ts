@@ -24,3 +24,11 @@ export const as = (user: { id: string }) => {
 };
 
 export const createBranch = (data: object = {}) => prisma.branch.create({ data: { code: unique(), name: `Branch ${unique()}`, ...data } });
+
+export const createEmployee = async (data: { branchId?: string } & Record<string, unknown> = {}) =>
+  prisma.employee.create({
+    data: {
+      code: unique(), name: `Employee ${unique()}`, nationalId: unique().padEnd(8, '0'), hireDate: new Date('2024-01-01'),
+      ...data, branchId: data.branchId ?? (await createBranch()).id,
+    },
+  });

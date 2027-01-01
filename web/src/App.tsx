@@ -21,6 +21,7 @@ const Shell = () => {
     <Routes>
       <Route element={<Layout />}>
         {pages.map(({ path, component: Page }) => <Route key={path} path={path} element={<Page />} />)}
+        {pages.map(({ path, detail: Detail }) => Detail && <Route key={`${path}/:id`} path={`${path}/:id`} element={<Detail />} />)}
         <Route path="/account" element={<Account />} />
         <Route path="*" element={pages[0] ? <Navigate to={pages[0].path} replace /> : <p className="empty">{t('app.noAccess')}</p>} />
       </Route>
