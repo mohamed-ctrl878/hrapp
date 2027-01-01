@@ -28,6 +28,19 @@ describe('reading through the real library', { timeout: 30_000 }, () => {
     ]);
   });
 
+  it('reads the device clock, and manages without one', async () => {
+    const { fake, port } = await device(Array.from({ length: 50 }, (_, i) => ({ user: '7', time: at(i) })));
+    const onClock = vi.fn();
+    const read = () => new ZkAdapter(3000).readAll({ id: randomUUID(), ip: '127.0.0.1', port }, onClock);
+    expect(await read()).toHaveLength(50);
+    expect(onClock).not.toHaveBeenCalled();
+    for (const clock of ['2026-12-31T23:59:58', '2028-02-29T00:00:00']) {
+      fake.clock = clock;
+      expect(await read()).toHaveLength(50);
+      expect(onClock).toHaveBeenLastCalledWith(clock);
+    }
+  });
+
   it('gets every record of a memory larger than one chunk', async () => {
     const punches = Array.from({ length: 4000 }, (_, i) => ({ user: String(i), time: at(i) }));
     const { port } = await device(punches);

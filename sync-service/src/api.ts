@@ -5,6 +5,8 @@ export interface PunchBatch {
   reachable?: boolean;
   error?: string;
   fullSyncDone?: boolean;
+  /** The device's own clock at the moment of sending, with no zone. */
+  clock?: string;
   punches?: DeviceRecord[];
 }
 export interface PunchResult { inserted: number; duplicates: number; unmatched: number; rejected: number; syncRequested: boolean }

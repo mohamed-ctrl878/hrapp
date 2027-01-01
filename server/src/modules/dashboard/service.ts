@@ -17,7 +17,7 @@ export const dashboard = async (branchId: string | null, now = new Date()) => {
   const today = todayIn((branchId && branches[0]?.timezone) || config.DEFAULT_TIMEZONE, now);
   const from = addDays(today, 1 - TREND_DAYS);
 
-  const [employees, days, trendRows, offlineDevices, pendingLeaves, pendingPermissions, pendingPenalties] = await Promise.all([
+  const [employees, days, trendRows, offlineDevices, wrongClocks, pendingLeaves, pendingPermissions, pendingPenalties] = await Promise.all([
     prisma.employee.findMany({
       where: { ...inBranch, status: { not: 'TERMINATED' }, hireDate: { lte: today } },
       select: { id: true, branchId: true, department: { select: { id: true, name: true, nameEn: true } } },
@@ -25,6 +25,7 @@ export const dashboard = async (branchId: string | null, now = new Date()) => {
     prisma.attendanceDay.findMany({ where: { date: today, employee: inBranch }, select: { employeeId: true, status: true, lateMinutes: true } }),
     prisma.attendanceDay.groupBy({ by: ['date', 'status'], where: { date: { gte: from, lte: today }, employee: inBranch }, _count: true }),
     prisma.device.findMany({ where: { ...(branchId && { branchId }), isActive: true, isOnline: false }, select: { id: true, name: true, lastSeenAt: true, branch: { select: { id: true, name: true, nameEn: true } } }, orderBy: { name: 'asc' } }),
+    prisma.device.findMany({ where: { ...(branchId && { branchId }), isActive: true, clockOffsetMinutes: { not: null } }, select: { id: true, name: true, clockOffsetMinutes: true, branch: { select: { id: true, name: true, nameEn: true } } }, orderBy: { name: 'asc' } }),
     prisma.leaveRequest.count({ where: { status: 'PENDING', employee: inBranch } }),
     prisma.permissionRequest.count({ where: { status: 'PENDING', employee: inBranch } }),
     prisma.penalty.count({ where: { status: 'PENDING', employee: inBranch } }),
@@ -64,6 +65,6 @@ export const dashboard = async (branchId: string | null, now = new Date()) => {
       const c = { present: count((s) => ATTENDED.includes(s)), absent: count((s) => s === 'ABSENT') };
       return { date: isoDate(date), ...c, attendanceRate: rate(c) };
     }),
-    alerts: { offlineDevices, pendingLeaves, pendingPermissions, pendingPenalties },
+    alerts: { offlineDevices, wrongClocks, pendingLeaves, pendingPermissions, pendingPenalties },
   };
 };

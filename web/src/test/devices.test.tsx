@@ -25,6 +25,17 @@ it('lets a system admin request a sync and create a key that shows once', async 
   expect(await screen.findByText('hrk_secret')).toBeInTheDocument();
 });
 
+it('shows how far a device clock is off', async () => {
+  window.history.pushState({}, '', '/devices');
+  mockApi({
+    'POST /auth/refresh': () => session({ 'devices.read': 'all' }),
+    'GET /devices': () => list([{ ...device, clockOffsetMinutes: 60 }, { ...device, id: 'd2', name: 'Lobby', clockOffsetMinutes: -95 }, { ...device, id: 'd3', name: 'Store', clockOffsetMinutes: null }]),
+  });
+  render(<App />);
+  expect(await screen.findByText('Clock 1:00 ahead')).toBeInTheDocument();
+  expect(screen.getByText('Clock 1:35 behind')).toBeInTheDocument();
+});
+
 it('lets HR look without managing', async () => {
   window.history.pushState({}, '', '/devices');
   mockApi({ 'POST /auth/refresh': () => session({ 'devices.read': 'all' }), 'GET /devices': () => list([device]) });

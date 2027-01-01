@@ -328,6 +328,8 @@ model Device {
   lastSeenAt      DateTime?
   lastSyncAt      DateTime?
   lastError       String?
+  /// How far the device clock is ahead (or behind, when negative). Null while it is right.
+  clockOffsetMinutes Int?
   /// Set by "sync now", cleared when the sync service finishes a full read.
   syncRequestedAt DateTime?
   createdAt       DateTime  @default(now())

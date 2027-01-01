@@ -41,6 +41,14 @@ describe('Syncer', () => {
     expect(sent.filter((b) => !b.punches)).toHaveLength(2);
   });
 
+  it('reports the device clock as it stands when sending', async () => {
+    const { syncer } = await create();
+    readAll.mockImplementation((async (_d: unknown, onClock: (c: string) => void) => { onClock('2026-01-10T01:00:00'); return records; }) as never);
+    await syncer.poll(device);
+    expect(sent.at(-1)!.clock).toMatch(/^2026-01-10T01:00:0\d$/);
+    expect(sent.find((b) => b.punches)!.clock).toBeUndefined(); // a queued batch may be sent hours later
+  });
+
   it('loses nothing while the API is down, even across a restart', async () => {
     respond = () => { throw new ApiFailure('down', false); };
     await (await create()).syncer.poll(device);

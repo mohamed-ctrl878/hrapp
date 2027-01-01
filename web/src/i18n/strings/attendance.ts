@@ -5,7 +5,7 @@ export const attendance = defineStrings(
     attendance: {
       title: 'الحضور والانصراف', mine: 'حضوري', checkIn: 'الحضور', checkOut: 'الانصراف', worked: 'ساعات العمل', late: 'التأخير', early: 'انصراف مبكر', overtime: 'وقت إضافي', manual: 'تسجيل يدوي', manualHint: 'يُسجَّل السبب واسمك في سجل التدقيق.',
       missing: 'لم تُسجَّل بصمة الانصراف', punches: 'البصمات', source: 'المصدر', recalculate: 'إعادة الحساب', recalculated: 'تمت إعادة الحساب', month: 'هذا الشهر', day: 'يوم', absentDays: 'أيام الغياب',
-      exclude: 'استبعاد البصمة', excludeHint: 'لن تدخل هذه البصمة في حساب الحضور. تبقى محفوظة، ويُسجَّل السبب واسمك في سجل التدقيق.', restore: 'إعادة احتساب البصمة', excluded: 'مستبعدة', counted: 'محتسبة',
+      exclude: 'استبعاد البصمة', excludeHint: 'لن تدخل هذه البصمة في حساب الحضور. تبقى محفوظة، ويُسجَّل السبب واسمك في سجل التدقيق.', restore: 'إعادة احتساب البصمة', excluded: 'مستبعدة', clockReason: 'ساعة الجهاز كانت متقدمة. سجّل الوقت الصحيح يدويًا.', counted: 'محتسبة',
     },
     settings: { duplicatePunchMinutes: 'تجاهل البصمة المكررة بعد الحضور خلال (دقيقة)', overtimeThresholdMinutes: 'أقل مدة تُحسب وقتًا إضافيًا (دقيقة)' },
     enums: {
@@ -18,7 +18,7 @@ export const attendance = defineStrings(
     attendance: {
       title: 'Attendance', mine: 'My attendance', checkIn: 'Check-in', checkOut: 'Check-out', worked: 'Hours worked', late: 'Late', early: 'Left early', overtime: 'Overtime', manual: 'Manual entry', manualHint: 'The reason and your name are kept in the audit log.',
       missing: 'No check-out recorded', punches: 'Punches', source: 'Source', recalculate: 'Recalculate', recalculated: 'Recalculated', month: 'This month', day: 'days', absentDays: 'Days absent',
-      exclude: 'Exclude punch', excludeHint: 'This punch will not count towards attendance. It stays on record, and the reason and your name are kept in the audit log.', restore: 'Count this punch again', excluded: 'Excluded', counted: 'Counted',
+      exclude: 'Exclude punch', excludeHint: 'This punch will not count towards attendance. It stays on record, and the reason and your name are kept in the audit log.', restore: 'Count this punch again', excluded: 'Excluded', clockReason: 'The device clock was ahead. Enter the right time manually.', counted: 'Counted',
     },
     settings: { duplicatePunchMinutes: 'Ignore repeat punches after check-in for (minutes)', overtimeThresholdMinutes: 'Shortest overtime that counts (minutes)' },
     enums: {
