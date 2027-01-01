@@ -15,3 +15,4 @@ export const formatMoney = (v: number | string | null | undefined) => formatNumb
 export const formatMinutes = (m: number) => (m ? `${formatNumber(Math.floor(m / 60))}:${String(m % 60).padStart(2, '0').replace(/\d/g, (d) => formatNumber(+d))}` : '—');
 /** Today as YYYY-MM-DD in the browser's time zone. */
 export const today = () => new Date().toLocaleDateString('en-CA');
+export const formatMonth = (v: string) => new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(v));

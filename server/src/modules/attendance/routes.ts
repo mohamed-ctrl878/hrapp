@@ -10,6 +10,7 @@ import { prisma } from '../../lib/prisma.js';
 import { dateSchema, timeSchema } from '../../lib/schemas.js';
 import { employeeScope, findEmployee } from '../../lib/scope.js';
 import { authorize } from '../../middleware/auth.js';
+import { assertMonthsOpen } from '../payroll/lock.js';
 import { loadPlanner } from '../schedules/plan.js';
 import { shiftInterval } from './engine.js';
 import { recomputePunches, recomputeWhere, totals } from './service.js';
@@ -85,6 +86,7 @@ export const attendanceRoutes = () => {
     const { id } = await findEmployee(req, body.employeeId);
     const employee = await prisma.employee.findUniqueOrThrow({ where: { id }, include: { branch: true } });
     if (id === req.user.employeeId) throw badRequest('OWN_ATTENDANCE', 'You cannot correct your own attendance');
+    await assertMonthsOpen(body.date);
     const plan = (await loadPlanner([employee], body.date, body.date))(employee, body.date);
     // A check-out at 06:00 belongs to the next morning when the day's shift crosses midnight.
     const start = body.checkIn ?? (plan.type === 'WORK' && plan.shift.endTime <= plan.shift.startTime ? plan.shift.startTime : '00:00');
@@ -112,6 +114,7 @@ export const attendanceRoutes = () => {
     if (!punch) throw notFound('Punch');
     if (punch.source !== 'MANUAL') throw conflict('DEVICE_PUNCH', 'Device records cannot be deleted');
     if (punch.employeeId === req.user.employeeId) throw badRequest('OWN_ATTENDANCE', 'You cannot correct your own attendance');
+    await assertMonthsOpen(punch.timestamp);
     await prisma.$transaction(async (tx) => {
       await tx.attendancePunch.delete({ where: { id: punch.id } });
       await audit(tx, req, { action: 'DELETE_PUNCH', entity: 'Attendance', entityId: punch.employeeId, before: punch });
@@ -123,6 +126,7 @@ export const attendanceRoutes = () => {
   router.post('/recalculate', authorize('attendance.write'), async (req, res) => {
     const q = z.object({ from: dateSchema, to: dateSchema, branchId: z.uuid().nullish() }).parse(req.body);
     assertRange(q.from, q.to, 62);
+    await assertMonthsOpen(q.from, q.to);
     await recomputeWhere(inScope(req, q.branchId ?? undefined), q.from, q.to);
     await audit(prisma, req, { action: 'RECALCULATE', entity: 'Attendance', after: { from: isoDate(q.from), to: isoDate(q.to), branchId: q.branchId } });
     res.json({ data: { from: isoDate(q.from), to: isoDate(q.to) } });

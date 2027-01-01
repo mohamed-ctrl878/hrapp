@@ -106,3 +106,9 @@ main a { color: var(--brand); font-weight: 600; text-underline-offset: 3px; }
 .bell-head { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 4px 14px; border-bottom: 1px solid var(--line); }
 .bell-item { display: grid; gap: 2px; width: 100%; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; } .bell-item:hover { background: var(--bg); } .bell-item.unread { background: var(--brand-soft); font-weight: 600; } .bell-item small { font-weight: 400; }
 @media (max-width: 860px) { .bell { position: static; } .bell-panel { inset-inline: 12px; inset-block-start: 56px; width: auto; } .topbar { position: relative; } }
+.spaced { margin-top: 28px; }
+.notice { margin-bottom: 16px; padding: 10px 14px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); } .notice a { color: inherit; }
+.payslip { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; } .payslip-table { border: 1px solid var(--line); } .payslip-table td, .payslip-table th { padding: 7px 12px; } .payslip-table tfoot th { border-top: 1px solid var(--line); border-bottom: 0; color: var(--ink); }
+.payslip-net { display: flex; justify-content: space-between; align-items: center; margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: var(--brand-soft); } .payslip-net strong { font-size: 1.4rem; }
+@media (max-width: 860px) { .payslip { grid-template-columns: 1fr; } }
+@media print { body:has(dialog[open]) .shell main > *:not(dialog) { display: none; } dialog.modal { position: static; width: 100%; max-height: none; box-shadow: none; } .no-print, .modal-head .btn { display: none; } }

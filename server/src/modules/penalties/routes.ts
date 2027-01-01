@@ -93,6 +93,7 @@ export const penaltyRoutes = () => {
       // Unlike a leave request, a penalty is not the employee's to withdraw.
       if (row && row.employeeId === req.user.employeeId && req.scope === 'branch') throw forbidden('OWN_REQUEST', 'Someone else must decide this');
       assertDecision(req, row, next, 'Penalty');
+      if (row.settledAt) throw conflict('PENALTY_SETTLED', 'This penalty has already been deducted from pay');
       const updated = await tx.penalty.update({ where: { id }, data: decision(req, next, note), include });
       await audit(tx, req, { action: next, entity: 'Penalty', entityId: id, before: row, after: updated });
       return { before: row, after: updated };

@@ -1,0 +1,135 @@
+import type { Prisma } from '@prisma/client';
+import { config } from '../../config.js';
+import { daysBetween, todayIn } from '../../lib/dates.js';
+import { conflict, notFound } from '../../lib/errors.js';
+import { type Db, prisma } from '../../lib/prisma.js';
+import { recomputeWhere } from '../attendance/service.js';
+import { getSettings } from '../settings/service.js';
+import { calculatePay, type PayLine, type PayResult } from './calculate.js';
+
+export const monthEnd = (month: Date) => new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0));
+
+/** One payroll operation at a time. */
+const lockPayroll = (tx: Prisma.TransactionClient) => tx.$executeRaw`SELECT pg_advisory_xact_lock(7203)`;
+
+interface Computed { employeeId: string; branchId: string; baseSalary: number; result: PayResult }
+
+/** Calculates the whole month from current data, without saving anything. */
+const computeMonth = async (db: Db, month: Date) => {
+  const end = monthEnd(month);
+  const inMonth = { gte: month, lte: end };
+  const rules = await getSettings(db);
+  const employees = await db.employee.findMany({
+    where: { hireDate: { lte: end }, OR: [{ terminationDate: null }, { terminationDate: { gte: month } }] },
+    include: {
+      salaries: { where: { effectiveMonth: { lte: month } }, orderBy: { effectiveMonth: 'desc' }, take: 1 },
+      components: { where: { startMonth: { lte: month }, OR: [{ endMonth: null }, { endMonth: { gte: month } }] }, orderBy: { createdAt: 'asc' } },
+      // Older ones approved after their month was locked are collected here too.
+      penalties: { where: { status: 'APPROVED', settledAt: null, date: { lte: end } }, include: { penaltyType: true }, orderBy: [{ date: 'asc' }, { id: 'asc' }] },
+      advances: { where: { status: 'APPROVED' }, include: { schedule: { where: { paidAt: null, month: { lte: month } } } } },
+    },
+    orderBy: { id: 'asc' },
+  });
+  const days = await db.attendanceDay.groupBy({
+    by: ['employeeId', 'status', 'unpaidLeave'], where: { date: inMonth }, _count: true, _sum: { lateMinutes: true, earlyLeaveMinutes: true, overtimeMinutes: true },
+  });
+  const byEmployee = new Map<string, typeof days>();
+  for (const d of days) byEmployee.set(d.employeeId, [...(byEmployee.get(d.employeeId) ?? []), d]);
+
+  const payslips: Computed[] = [];
+  const withoutSalary: { id: string; code: string; name: string; nameEn: string | null }[] = [];
+  for (const e of employees) {
+    const salary = e.salaries[0];
+    if (!salary) {
+      withoutSalary.push({ id: e.id, code: e.code, name: e.name, nameEn: e.nameEn });
+      continue;
+    }
+    const mine = byEmployee.get(e.id) ?? [];
+    const count = (match: (d: (typeof days)[number]) => boolean) => mine.filter(match).reduce((n, d) => n + d._count, 0);
+    const first = e.hireDate > month ? e.hireDate : month;
+    const last = e.terminationDate && e.terminationDate < end ? e.terminationDate : end;
+    const baseSalary = salary.baseSalary.toNumber();
+    const result = calculatePay(
+      {
+        baseSalary,
+        daysInMonth: end.getUTCDate(),
+        employedDays: daysBetween(first, last) + 1,
+        components: e.components.map((c) => ({ ...c, amount: c.amount.toNumber() })),
+        attendance: {
+          absentDays: count((d) => d.status === 'ABSENT'),
+          unpaidLeaveDays: count((d) => d.status === 'LEAVE' && d.unpaidLeave),
+          lateMinutes: mine.reduce((n, d) => n + (d._sum.lateMinutes ?? 0) + (d._sum.earlyLeaveMinutes ?? 0), 0),
+          overtimeMinutes: mine.reduce((n, d) => n + (d._sum.overtimeMinutes ?? 0), 0),
+        },
+        penalties: e.penalties.map((p) => ({ id: p.id, name: p.penaltyType.name, nameEn: p.penaltyType.nameEn, method: p.method, value: p.value.toNumber() })),
+        installments: e.advances
+          .flatMap((a) => a.schedule)
+          .sort((a, b) => a.month.getTime() - b.month.getTime() || a.id.localeCompare(b.id))
+          .map((i) => ({ id: i.id, amount: i.amount.toNumber() })),
+      },
+      rules,
+    );
+    payslips.push({ employeeId: e.id, branchId: e.branchId, baseSalary, result });
+  }
+  return { payslips, withoutSalary };
+};
+
+const openRun = async (tx: Prisma.TransactionClient, id: string) => {
+  await lockPayroll(tx);
+  const run = await tx.payrollRun.findUnique({ where: { id } });
+  if (!run) throw notFound('Payroll run');
+  if (run.status === 'LOCKED') throw conflict('RUN_LOCKED', 'This payroll is locked');
+  return run;
+};
+
+export const processRun = async (id: string) => {
+  const run = await prisma.payrollRun.findUnique({ where: { id } });
+  if (!run) throw notFound('Payroll run');
+  if (run.status === 'LOCKED') throw conflict('RUN_LOCKED', 'This payroll is locked');
+  if (run.month > todayIn(config.DEFAULT_TIMEZONE)) throw conflict('MONTH_NOT_STARTED', 'This month has not started yet');
+  await recomputeWhere({}, run.month, monthEnd(run.month));
+  return prisma.$transaction(
+    async (tx) => {
+      await openRun(tx, id);
+      const { payslips, withoutSalary } = await computeMonth(tx, run.month);
+      await tx.payslip.deleteMany({ where: { runId: id } });
+      await tx.payslip.createMany({
+        data: payslips.map(({ result, ...p }) => ({ ...p, runId: id, ...result, lines: result.lines as unknown as Prisma.InputJsonValue })),
+      });
+      const updated = await tx.payrollRun.update({ where: { id }, data: { status: 'PROCESSED', processedAt: new Date() } });
+      return { run: updated, employees: payslips.length, withoutSalary };
+    },
+    { timeout: 60_000, maxWait: 30_000 },
+  );
+};
+
+/** Freezes the month. Refuses if anything changed since the figures were reviewed. */
+export const lockRun = async (id: string, userId: string) =>
+  prisma.$transaction(
+    async (tx) => {
+      const run = await openRun(tx, id);
+      if (run.status !== 'PROCESSED') throw conflict('RUN_NOT_PROCESSED', 'Calculate this payroll before locking it');
+      if (todayIn(config.DEFAULT_TIMEZONE) <= monthEnd(run.month)) throw conflict('MONTH_NOT_OVER', 'This month is not over yet');
+
+      const stored = await tx.payslip.findMany({ where: { runId: id } });
+      const { payslips } = await computeMonth(tx, run.month);
+      // Key order differs once PostgreSQL has stored the JSON, so only the values are compared.
+      const print = (employeeId: string, lines: PayLine[]) => `${employeeId}:${lines.map((l) => `${l.kind}/${l.amount}/${l.refId ?? ''}`).join()}`;
+      const before = stored.map((p) => print(p.employeeId, p.lines as unknown as PayLine[])).sort();
+      const now = payslips.map((p) => print(p.employeeId, p.result.lines)).sort();
+      if (before.join('|') !== now.join('|')) throw conflict('RUN_OUTDATED', 'Data changed since the last calculation. Calculate again and review.');
+
+      const refs = (kind: string) => payslips.flatMap((p) => p.result.lines.filter((l) => l.kind === kind).map((l) => l.refId!));
+      const lockedAt = new Date();
+      await tx.penalty.updateMany({ where: { id: { in: refs('PENALTY') } }, data: { settledAt: lockedAt } });
+      await tx.advanceInstallment.updateMany({ where: { id: { in: refs('ADVANCE') } }, data: { paidAt: lockedAt } });
+      return tx.payrollRun.update({ where: { id }, data: { status: 'LOCKED', lockedAt, lockedById: userId } });
+    },
+    { timeout: 60_000, maxWait: 30_000 },
+  );
+
+export const runTotals = async (runId: string) => {
+  const { _sum, _count } = await prisma.payslip.aggregate({ where: { runId }, _sum: { earnings: true, deductions: true, net: true }, _count: true });
+  return { employees: _count, earnings: _sum.earnings ?? 0, deductions: _sum.deductions ?? 0, net: _sum.net ?? 0 };
+};
+

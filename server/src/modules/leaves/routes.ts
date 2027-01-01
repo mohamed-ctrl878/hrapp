@@ -13,6 +13,7 @@ import { employeeScope, findEmployee } from '../../lib/scope.js';
 import { authorize } from '../../middleware/auth.js';
 import { recomputeWhere } from '../attendance/service.js';
 import { approversFor, notify, userOfEmployee } from '../notifications/service.js';
+import { assertMonthsOpen } from '../payroll/lock.js';
 import { assertBalance, balancesOf, countWorkDays, lockEmployee, useBalance } from './service.js';
 
 const named = { select: { id: true, name: true, nameEn: true } } as const;
@@ -121,6 +122,7 @@ export const leaveRoutes = () => {
       if (first) await lockEmployee(tx, first.employeeId);
       const row = await find(tx); // read again: another decision may have finished while waiting
       assertDecision(req, row, next, 'Leave request');
+      if (next === 'APPROVED' || row.status === 'APPROVED') await assertMonthsOpen(row.startDate, row.endDate);
       if (next === 'APPROVED') {
         await assertBalance(tx, row.employeeId, row.leaveTypeId, row.startDate.getUTCFullYear(), row.days);
         await useBalance(tx, row, row.days);
@@ -186,6 +188,7 @@ export const permissionRoutes = () => {
       if (first) await lockEmployee(tx, first.employeeId);
       const row = await find(tx);
       assertDecision(req, row, next, 'Permission request');
+      if (next === 'APPROVED' || row.status === 'APPROVED') await assertMonthsOpen(row.date);
       const updated = await tx.permissionRequest.update({ where: { id }, data: decision(req, next, note), include: permissionInclude });
       await audit(tx, req, { action: next, entity: 'PermissionRequest', entityId: id, before: row, after: updated });
       return { before: row, after: updated };
