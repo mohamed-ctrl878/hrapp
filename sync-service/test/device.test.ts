@@ -19,7 +19,8 @@ const device = async (punches: FakeDevice['punches']) => {
 };
 const at = (i: number) => `2026-01-${String(1 + (i % 28)).padStart(2, '0')}T${String(i % 24).padStart(2, '0')}:30:15`;
 
-describe('reading through the real library', () => {
+// The library waits out its own fixed delays, so these take a few seconds.
+describe('reading through the real library', { timeout: 30_000 }, () => {
   it('gets users and wall-clock times', async () => {
     const { port } = await device([{ user: '7', time: '2026-01-31T08:59:59' }, { user: '123456789', time: '2026-12-01T00:00:00' }]);
     expect(await new ZkAdapter(3000).readAll({ id: randomUUID(), ip: '127.0.0.1', port })).toEqual([
