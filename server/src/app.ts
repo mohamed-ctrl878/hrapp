@@ -10,6 +10,7 @@ import { authenticate } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { branchLookup, branchRoutes, departmentRoutes, gradeRoutes, positionRoutes } from './modules/organization/routes.js';
 import { settingsRoutes } from './modules/settings/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 
@@ -35,6 +36,11 @@ export const createApp = () => {
   api.use('/users', userRoutes());
   api.use('/settings', settingsRoutes());
   api.use('/audit-logs', auditRoutes());
+  branchLookup(api);
+  api.use('/branches', branchRoutes());
+  api.use('/departments', departmentRoutes());
+  api.use('/positions', positionRoutes());
+  api.use('/grades', gradeRoutes());
 
   app.use('/api/v1', api);
   app.use(notFoundHandler);

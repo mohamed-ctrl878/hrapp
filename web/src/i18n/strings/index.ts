@@ -1,4 +1,5 @@
 import { core } from './core';
+import { organization } from './organization';
 
 type Tree = { [key: string]: string | Tree };
 
@@ -12,7 +13,7 @@ const merge = (...trees: Tree[]): Tree =>
     return out;
   }, {});
 
-const all = [core];
+const all = [core, organization];
 
 export const ar = merge(...all.map((s) => s.ar as Tree));
 export const en = merge(...all.map((s) => s.en as Tree));

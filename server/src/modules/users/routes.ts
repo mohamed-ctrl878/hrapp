@@ -11,7 +11,7 @@ import { createUserSchema, updateUserSchema } from './schemas.js';
 
 const select = {
   id: true, email: true, name: true, role: true, language: true, isActive: true,
-  branchId: true, employeeId: true, lastLoginAt: true, createdAt: true,
+  branchId: true, branch: { select: { id: true, name: true, nameEn: true } }, employeeId: true, lastLoginAt: true, createdAt: true,
 } satisfies Prisma.UserSelect;
 
 const assertRoleLinks = (u: { role: Role; branchId?: string | null }) => {
