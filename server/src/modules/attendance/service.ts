@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { addDays, eachDay } from '../../lib/dates.js';
 import { prisma } from '../../lib/prisma.js';
+import { isLocked, lockedMonths } from '../payroll/lock.js';
 import { loadPlanner } from '../schedules/plan.js';
 import { getSettings } from '../settings/service.js';
 import { boundary, computeDay, permissionInterval } from './engine.js';
@@ -11,6 +12,10 @@ const CHUNK = 200;
 export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Date, to: Date, now = new Date()) => {
   const last = new Date(Math.min(to.getTime(), addDays(now, 1).getTime()));
   if (from > last) return;
+  // Attendance behind a locked payroll stays exactly as it was paid.
+  const locked = await lockedMonths();
+  const dates = eachDay(from, last).filter((d) => !isLocked(locked, d));
+  if (dates.length === 0) return;
   const settings = await getSettings();
   const employees = await prisma.employee.findMany({ where, include: { branch: true }, orderBy: { id: 'asc' } });
 
@@ -43,7 +48,7 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
         const rows: Prisma.AttendanceDayCreateManyInput[] = [];
         for (const e of chunk) {
           const zone = e.branch.timezone;
-          for (const date of eachDay(from, last)) {
+          for (const date of dates) {
             if (date < e.hireDate || (e.terminationDate && date > e.terminationDate)) continue;
             const plan = planOf(e, date);
             const opens = boundary(addDays(date, -1), planOf(e, addDays(date, -1)), plan, zone);
@@ -61,7 +66,7 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
             if (result) rows.push({ employeeId: e.id, date, ...result });
           }
         }
-        await tx.attendanceDay.deleteMany({ where: { employeeId: { in: ids }, date: { gte: from, lte: last } } });
+        await tx.attendanceDay.deleteMany({ where: { employeeId: { in: ids }, date: { in: dates } } });
         await tx.attendanceDay.createMany({ data: rows });
       },
       { timeout: 60_000, maxWait: 30_000 },

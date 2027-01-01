@@ -7,6 +7,8 @@ import { useAuth } from '../auth/AuthContext';
 import { EmployeeAttendance } from '../components/EmployeeAttendance';
 import { EntityForm } from '../components/form';
 import { LeaveBalances } from '../components/LeaveBalances';
+import { EmployeePayslips } from '../components/Payslips';
+import { SalaryTab } from '../components/SalaryTab';
 import { SchedulePlan } from '../components/SchedulePlan';
 import { type TabDef, Tabs } from '../components/Tabs';
 import { Badge, Button, DataTable, ErrorNote, Modal, PageHeader, useErrorText, useToast } from '../components/ui';
@@ -83,11 +85,14 @@ const Details = ({ e }: { e: Employee }) => {
 /** Tabs that other features add to the employee profile. */
 export const useProfileTabs = (e: Employee): TabDef[] => {
   const { t } = useTranslation();
+  const { can } = useAuth();
   return [
     { id: 'details', label: t('employees.details'), content: () => <Details e={e} /> },
     { id: 'attendance', label: t('attendance.title'), content: () => <EmployeeAttendance employeeId={e.id} /> },
     { id: 'leave', label: t('leaves.balance'), content: () => <LeaveBalances employeeId={e.id} /> },
     { id: 'schedule', label: t('shifts.schedule'), content: () => <SchedulePlan employeeId={e.id} /> },
+    ...(can('payroll.manage') ? [{ id: 'salary', label: t('payroll.salary'), content: () => <SalaryTab employeeId={e.id} /> }] : []),
+    ...(can('payslips.read') ? [{ id: 'payslips', label: t('payroll.payslips'), content: () => <EmployeePayslips employeeId={e.id} /> }] : []),
     { id: 'documents', label: t('employees.documents'), content: () => <Documents employeeId={e.id} /> },
   ];
 };
