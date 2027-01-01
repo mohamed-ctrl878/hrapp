@@ -35,3 +35,39 @@ it('shows employees their penalties with no actions', async () => {
   expect(screen.queryByRole('tab')).toBeNull();
   for (const name of ['Record penalty', 'Approve', 'Cancel request']) expect(screen.queryByRole('button', { name })).toBeNull();
 });
+
+it('lets HR build a rule step by step, and see what it would do', async () => {
+  window.history.pushState({}, '', '/penalties');
+  const type = { id: 't1', name: 'Warning', method: 'WARNING', value: '0' }, half = { id: 't2', name: 'Half', method: 'DAYS', value: '0.5' };
+  const rule = { id: 'r1', name: 'Late 15', trigger: 'LATE', minMinutes: 15, branch: null, department: null, autoApprove: true, replacesTime: true, isActive: true, steps: [{ penaltyTypeId: 't1', penaltyType: type }, { penaltyTypeId: 't2', penaltyType: half }] };
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'penalties.read': 'all', 'penalties.configure': 'all', 'payroll.manage': 'all' }),
+    'GET /penalties': () => list([{ ...penalty, reason: 'Late 15', trigger: 'LATE', minutes: 20, occurrence: 2 }]), 'GET /penalty-types': () => list([type, half]), 'GET /branch-options': () => list([]),
+    'GET /penalty-rules': () => list([rule]), 'POST /penalty-rules': () => ({ data: {} }), 'POST /penalty-rules/apply': () => ({ data: { created: 3, updated: 0, withdrawn: 1 } }),
+    'GET /penalty-rules/r1/preview': () => ({ data: [{ employee: { id: 'e1', name: 'Ali', code: 'E1' }, date: '2026-01-05', minutes: 20, occurrence: 2, penaltyType: half, method: 'DAYS', value: 0.5 }] }),
+  });
+  render(<App />);
+  expect(await screen.findByText('Late 15: Lateness (20 minutes), time no. 2')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('tab', { name: 'Penalty rules' }));
+  expect(await screen.findByText('Half (0.50 days)')).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Try the rule' }));
+  expect(await screen.findByText(/Violations: 1, employees: 1, days deducted: 0.50/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Apply now' }));
+  await screen.findByText('New penalties: 3, changed: 0, withdrawn: 1');
+
+  await userEvent.click(screen.getByRole('button', { name: 'New rule' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(dialog.getByLabelText(/^Name \*/), 'My rule');
+  expect(dialog.queryByLabelText('Second time')).toBeNull();
+  await dialog.findAllByRole('option', { name: 'Half (0.50 days)' });
+  await userEvent.selectOptions(dialog.getByLabelText(/^First time/), 't1');
+  await userEvent.selectOptions(dialog.getByLabelText('Second time'), 't2');
+  await userEvent.selectOptions(dialog.getByLabelText(/^Effect on pay/), 'penalty');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Saved');
+  const body = calls.find((c) => c.key === 'POST /penalty-rules')!.body as Record<string, unknown>;
+  expect(body).toMatchObject({ trigger: 'LATE', minMinutes: 15, steps: ['t1', 't2'], replacesTime: true, autoApprove: false });
+  expect(body).not.toHaveProperty('time');
+});

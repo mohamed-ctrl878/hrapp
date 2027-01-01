@@ -74,6 +74,9 @@ Nobody decides their own requests except HR. The exact rules are in `server/src/
 - A day is base ÷ 30 and an hour is a day ÷ 8. Both, along with the overtime rate and days lost per absence, are under Settings.
 - Base and allowances are in proportion to the days employed that month.
 - A penalty approved after its month was locked is deducted the next month.
+- Lateness and early departure are charged by the minute, times a multiplier under Settings. Zero switches this off.
+- HR can set penalty rules (Penalties → Penalty rules) that turn attendance violations into penalties. Each rule says whether its penalty replaces the usual deduction for that time or comes on top of it. Rules run every ten minutes, and once more when an ended month is calculated.
+- A rule's penalty is withdrawn if attendance is corrected. One that a person rejected or cancelled never comes back, and its day is charged in the usual way.
 - An installment that the remaining pay cannot cover waits for a later month. Net pay never goes below zero; what was left over is shown on the payslip.
 - Locking a month is final. It freezes the payslips and that month's attendance.
 - Insurance and tax are entered as fixed amounts. The system does not calculate them by law.

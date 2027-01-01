@@ -12,6 +12,10 @@ export const settingsSchema = z.object({
   duplicatePunchMinutes: z.number().int().min(1).max(240).default(5),
   /** A device clock further off than this raises a warning, and its punches from the future do not count. */
   deviceClockToleranceMinutes: z.number().int().min(1).max(60).default(5),
+  /** Lost minutes are charged at the hourly rate times this. Zero leaves lateness to the penalty rules alone. */
+  latenessDeductionRate: z.number().min(0).max(5).default(1),
+  /** Time left after a shift for corrections before the penalty rules look at it. */
+  penaltyRuleDelayHours: z.number().int().min(0).max(168).default(24),
   /** Overtime shorter than this is ignored. */
   overtimeThresholdMinutes: z.number().int().min(0).max(240).default(30),
   /** Days of pay lost for each day of absence without leave. */

@@ -1,9 +1,9 @@
 import { conflict } from '../../lib/errors.js';
-import { prisma } from '../../lib/prisma.js';
+import { type Db, prisma } from '../../lib/prisma.js';
 
 const key = (d: Date) => d.toISOString().slice(0, 7);
 
-export const lockedMonths = async () => new Set((await prisma.payrollRun.findMany({ where: { status: 'LOCKED' }, select: { month: true } })).map((r) => key(r.month)));
+export const lockedMonths = async (db: Db = prisma) => new Set((await db.payrollRun.findMany({ where: { status: 'LOCKED' }, select: { month: true } })).map((r) => key(r.month)));
 export const isLocked = (locked: Set<string>, date: Date) => locked.has(key(date));
 
 /** Refuses a change that would contradict pay already approved. Pass the two ends of a range. */

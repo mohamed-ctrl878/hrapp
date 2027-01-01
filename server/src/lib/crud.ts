@@ -33,6 +33,8 @@ interface CrudOptions<S extends z.ZodRawShape, Q extends z.ZodRawShape> {
   filter?: (query: z.infer<z.ZodObject<Q>>) => object;
   /** Limits rows to what this request may reach. Applies to reads and writes. */
   scope?: (req: Request) => object;
+  /** Turns valid input into Prisma data, where nested records need it. */
+  toData?: (input: Partial<z.infer<z.ZodObject<S>>>, before: Row | null) => object;
   /** Checks the full record: the stored values with the changes applied. */
   check?: (record: z.infer<z.ZodObject<S>>, req: Request, before?: Row) => void | Promise<void>;
   /** Runs after a committed write, with the stored values before and after. */
@@ -45,6 +47,7 @@ export const crudRoutes = <S extends z.ZodRawShape, Q extends z.ZodRawShape = Re
   const router = Router();
   const model = (db: Db) => o.delegate(db) as Delegate;
   const partial = o.schema.partial();
+  const toData = (input: object, before: Row | null) => o.toData?.(input as Partial<z.infer<z.ZodObject<S>>>, before) ?? input;
   const present = (row: Row, req: Request) => o.present?.(row, req) ?? row;
   const find = async (req: Request) => {
     const row = await model(prisma).findFirst({ where: { AND: [{ id: idParam(req.params) }, o.scope?.(req) ?? {}] }, include: o.include });
@@ -76,7 +79,7 @@ export const crudRoutes = <S extends z.ZodRawShape, Q extends z.ZodRawShape = Re
     const data = o.schema.parse(req.body);
     await o.check?.(data, req);
     const row = await prisma.$transaction(async (tx) => {
-      const created = await model(tx).create({ data, include: o.include });
+      const created = await model(tx).create({ data: toData(data, null), include: o.include });
       await audit(tx, req, { action: 'CREATE', entity: o.entity, entityId: created.id, after: created });
       return created;
     });
@@ -89,7 +92,7 @@ export const crudRoutes = <S extends z.ZodRawShape, Q extends z.ZodRawShape = Re
     const data = partial.parse(req.body);
     await o.check?.({ ...before, ...data } as z.infer<z.ZodObject<S>>, req, before);
     const row = await prisma.$transaction(async (tx) => {
-      const updated = await model(tx).update({ where: { id: before.id }, data, include: o.include });
+      const updated = await model(tx).update({ where: { id: before.id }, data: toData(data, before), include: o.include });
       await audit(tx, req, { action: 'UPDATE', entity: o.entity, entityId: before.id, before, after: updated });
       return updated;
     });

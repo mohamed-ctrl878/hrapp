@@ -2,12 +2,15 @@ import { config } from '../config.js';
 import { addDays, todayIn } from '../lib/dates.js';
 import { logger } from '../lib/logger.js';
 import { recomputeWhere } from '../modules/attendance/service.js';
+import { applyRules } from '../modules/penalties/rules.js';
 import { markSilentDevicesOffline } from '../modules/devices/service.js';
 
 /** Marks absences and closes finished days even when nobody punches. */
-const refreshAttendance = () => {
+const refreshAttendance = async () => {
   const today = todayIn(config.DEFAULT_TIMEZONE);
-  return recomputeWhere({ status: { not: 'TERMINATED' } }, addDays(today, -2), addDays(today, 1));
+  await recomputeWhere({ status: { not: 'TERMINATED' } }, addDays(today, -2), addDays(today, 1));
+  // Last month is included because its corrections often come in the first days of this one.
+  await applyRules(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)), today);
 };
 
 const every = (minutes: number, name: string, job: () => Promise<unknown>) => {
