@@ -8,6 +8,7 @@ import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
+import { attendanceRoutes, employeeAttendanceRoute } from './modules/attendance/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { employeeRoutes } from './modules/employees/routes.js';
@@ -44,6 +45,8 @@ export const createApp = () => {
   api.use('/positions', positionRoutes());
   api.use('/grades', gradeRoutes());
   api.use('/employees', employeeRoutes());
+  employeeAttendanceRoute(api);
+  api.use('/attendance', attendanceRoutes());
   api.use('/shifts', shiftRoutes());
   api.use('/schedules', scheduleRoutes());
   api.use('/holidays', holidayRoutes());

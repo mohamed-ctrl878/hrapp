@@ -1,3 +1,4 @@
+import { attendance } from './attendance';
 import { core } from './core';
 import { employees } from './employees';
 import { organization } from './organization';
@@ -15,7 +16,7 @@ const merge = (...trees: Tree[]): Tree =>
     return out;
   }, {});
 
-const all = [core, organization, employees, schedules];
+const all = [core, organization, employees, schedules, attendance];
 
 export const ar = merge(...all.map((s) => s.ar as Tree));
 export const en = merge(...all.map((s) => s.en as Tree));

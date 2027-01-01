@@ -1,15 +1,17 @@
-import type { Prisma } from '@prisma/client';
+import type { Holiday, Prisma, ScheduleAssignment } from '@prisma/client';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
+import { config } from '../../config.js';
 import { audit } from '../../lib/audit.js';
 import { crudRoutes } from '../../lib/crud.js';
 import { addDays, assertRange, eachDay, isoDate, todayIn } from '../../lib/dates.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { idParam, paged, paginationSchema, toSkipTake } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { dateSchema, nameSchema, offDaysSchema, optionalText, timeSchema } from '../../lib/schemas.js';
 import { assertBranch, findEmployee } from '../../lib/scope.js';
 import { authorize } from '../../middleware/auth.js';
+import { recomputeWhere } from '../attendance/service.js';
 import { loadPlanner } from './plan.js';
 
 const named = { select: { id: true, name: true, nameEn: true } } as const;
@@ -44,8 +46,13 @@ export const shiftRoutes = () =>
     include: { branch: named },
     orderBy: { startTime: 'asc' },
     scope: sharedOrOwn,
-    check: (s, req) => {
+    check: async (s, req, before) => {
       assertOwnBranch(req, s.branchId);
+      // Recalculating an old day reads the shift again, so changing its rules would rewrite history.
+      const changed = before && (['startTime', 'endTime', 'graceMinutes', 'breakMinutes'] as const).some((k) => s[k] !== before[k]);
+      if (changed && (await prisma.attendanceDay.count({ where: { shiftId: before.id } }))) {
+        throw conflict('SHIFT_IN_USE', 'This shift already has attendance. Create a new shift and assign it instead.');
+      }
       const length = (minutes(s.endTime) - minutes(s.startTime) + 1440) % 1440;
       if (length === 0) throw badRequest('SHIFT_EMPTY', 'The shift starts and ends at the same time');
       if ((s.breakMinutes ?? 0) >= length) throw badRequest('BREAK_TOO_LONG', 'The break is as long as the shift');
@@ -65,6 +72,11 @@ export const holidayRoutes = () =>
     check: (h, req) => {
       assertOwnBranch(req, h.branchId);
       assertRange(h.startDate, h.endDate, 60);
+    },
+    after: async (before, after) => {
+      for (const h of [before, after] as (Holiday | null)[]) {
+        if (h) await recomputeWhere(h.branchId ? { branchId: h.branchId } : {}, h.startDate, h.endDate);
+      }
     },
   });
 
@@ -94,6 +106,14 @@ const assignmentScope = (req: Request): Prisma.ScheduleAssignmentWhereInput =>
     : req.scope === 'branch'
       ? { OR: [{ employee: { branchId: req.user.branchId! } }, { department: { branchId: req.user.branchId! } }] }
       : { employeeId: req.user.employeeId! };
+
+/** Brings recent attendance in line with a schedule change. Older days stay as they were calculated. */
+const recomputeAssignment = (a: Pick<ScheduleAssignment, 'employeeId' | 'departmentId' | 'startDate' | 'endDate'>) => {
+  const today = addDays(todayIn(config.DEFAULT_TIMEZONE), 1);
+  const earliest = addDays(today, -62);
+  const where = a.employeeId ? { id: a.employeeId } : { departmentId: a.departmentId };
+  return recomputeWhere(where, a.startDate > earliest ? a.startDate : earliest, a.endDate && a.endDate < today ? a.endDate : today);
+};
 
 export const scheduleRoutes = () => {
   const router = Router();
@@ -128,6 +148,7 @@ export const scheduleRoutes = () => {
       await audit(tx, req, { action: 'CREATE', entity: 'ScheduleAssignment', entityId: created.id, after: created });
       return created;
     });
+    await recomputeAssignment(assignment);
     res.status(201).json({ data: assignment });
   });
 
@@ -138,6 +159,7 @@ export const scheduleRoutes = () => {
       await tx.scheduleAssignment.delete({ where: { id: before.id } });
       await audit(tx, req, { action: 'DELETE', entity: 'ScheduleAssignment', entityId: before.id, before });
     });
+    await recomputeAssignment(before);
     res.status(204).end();
   });
 

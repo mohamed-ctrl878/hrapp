@@ -5,8 +5,8 @@ const locale = () => (i18n.language === 'ar' ? 'ar-EG' : 'en-GB');
 /** Calendar dates arrive as YYYY-MM-DD at UTC midnight, so they are formatted in UTC. */
 export const formatDate = (v?: string | null) =>
   v ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(v)) : '—';
-export const formatDateTime = (v?: string | null) =>
-  v ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—';
+export const formatDateTime = (v?: string | null, timeZone?: string) =>
+  v ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(v)) : '—';
 export const formatTime = (v?: string | null, timeZone?: string) =>
   v ? new Intl.DateTimeFormat(locale(), { timeStyle: 'short', timeZone }).format(new Date(v)) : '—';
 export const formatNumber = (v: number | string | null | undefined, digits = 0) =>
