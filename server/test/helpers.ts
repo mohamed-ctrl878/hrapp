@@ -22,3 +22,5 @@ export const as = (user: { id: string }) => {
   };
   return { get: call('get'), post: call('post'), put: call('put'), patch: call('patch'), delete: call('delete') };
 };
+
+export const createBranch = (data: object = {}) => prisma.branch.create({ data: { code: unique(), name: `Branch ${unique()}`, ...data } });

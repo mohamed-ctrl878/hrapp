@@ -89,3 +89,7 @@ tbody tr:hover { background: #fafbfa; } tbody tr:last-child td { border-bottom: 
   .sidebar, .topbar, .filters, .page-actions, .pagination, .col-actions { display: none !important; }
   .shell { display: block; } .card { border: 0; } :root { background: #fff; }
 }
+.tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected='true'] { color: var(--brand); border-color: var(--brand); }
+[role='tabpanel'] .section-head { margin-top: 0; }
