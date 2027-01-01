@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.0
+Penalty rules: lateness, early departure, absence, and missing check-outs become penalties by themselves, with steps that escalate on repeats, in days or money, with or without approval, and in place of or on top of the usual deduction. A rule can be tried on any month first. The deduction for lost minutes can be scaled or switched off.
+
 ## 1.2.0
 The system reads each device's clock and warns when it is wrong, on the dashboard, on the Devices page, and by notification. Punches dated in the future are kept but not counted.
 

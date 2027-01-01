@@ -134,3 +134,5 @@ main a { color: var(--brand); font-weight: 600; text-underline-offset: 3px; }
 .report-table th, .report-table td { padding: 7px 10px; } .report-table td { white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; } .report-table tfoot th { border-top: 2px solid var(--line); border-bottom: 0; color: var(--ink); font-size: 0.95rem; }
 @media print { .report-table td { white-space: normal; } .tabs { display: none; } }
 .select-search { margin-bottom: 4px; }
+.intro { margin-bottom: 14px; }
+.plain-list { margin: 0; padding-inline-start: 1.25rem; }

@@ -96,6 +96,7 @@ model Branch {
   holidays    Holiday[]
   devices     Device[]
   payslips    Payslip[]
+  rules       PenaltyRule[]
 }
 
 model Department {
@@ -109,6 +110,7 @@ model Department {
   branch    Branch               @relation(fields: [branchId], references: [id])
   employees Employee[]
   schedules ScheduleAssignment[]
+  rules     PenaltyRule[]
 
   @@unique([branchId, name])
 }
@@ -500,6 +502,60 @@ model PenaltyType {
   createdAt DateTime      @default(now())
 
   penalties Penalty[]
+  ruleSteps PenaltyRuleStep[]
+}
+
+enum ViolationTrigger {
+  LATE
+  EARLY_LEAVE
+  ABSENCE
+  MISSING_CHECK_OUT
+}
+
+enum RepeatPeriod {
+  MONTH
+  YEAR
+}
+
+/// Turns attendance violations into penalties. One rule at most applies to a violation:
+/// the department's before the branch's before the general one, then the highest threshold reached.
+model PenaltyRule {
+  id           String           @id @default(uuid()) @db.Uuid
+  name         String           @unique
+  trigger      ViolationTrigger
+  /// Shortest lateness or early departure that counts.
+  minMinutes   Int              @default(1)
+  /// Null means every branch.
+  branchId     String?          @db.Uuid
+  departmentId String?          @db.Uuid
+  /// How often the count of repeats starts again.
+  period       RepeatPeriod     @default(MONTH)
+  /// Takes effect without waiting for anyone's approval.
+  autoApprove  Boolean          @default(false)
+  /// The penalty takes the place of the usual deduction for the lost minutes or day.
+  replacesTime Boolean
+  /// Violations before this date are left alone.
+  startDate    DateTime         @db.Date
+  isActive     Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+
+  branch     Branch?           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  department Department?       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  steps      PenaltyRuleStep[]
+  penalties  Penalty[]
+}
+
+/// The penalty for the first time, the second, and so on. The last step repeats.
+model PenaltyRuleStep {
+  id            String @id @default(uuid()) @db.Uuid
+  ruleId        String @db.Uuid
+  order         Int
+  penaltyTypeId String @db.Uuid
+
+  rule        PenaltyRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  penaltyType PenaltyType @relation(fields: [penaltyTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([ruleId, order])
 }
 
 model Penalty {
@@ -512,10 +568,20 @@ model Penalty {
   method           PenaltyMethod
   value            Decimal       @db.Decimal(10, 2)
   status           RequestStatus @default(PENDING)
-  requestedById    String        @db.Uuid
+  /// Null when a rule created it.
+  requestedById    String?       @db.Uuid
+  /// Null on a decided penalty means the system decided, so the system may still change it.
   decidedById      String?       @db.Uuid
   decidedAt        DateTime?
   decisionNote     String?
+  /// The next five are set only on penalties that a rule created.
+  ruleId           String?       @db.Uuid
+  trigger          ViolationTrigger?
+  minutes          Int?
+  /// Which time this was within the rule's period.
+  occurrence       Int?
+  /// Copied from the rule.
+  replacesTime     Boolean       @default(false)
   attachmentName   String?
   attachmentStored String?
   /// Set when a payroll run that deducted it is locked.
@@ -524,7 +590,10 @@ model Penalty {
 
   employee    Employee    @relation(fields: [employeeId], references: [id])
   penaltyType PenaltyType @relation(fields: [penaltyTypeId], references: [id])
+  rule        PenaltyRule? @relation(fields: [ruleId], references: [id], onDelete: Restrict)
 
+  /// A violation is penalised once, however often the rules run.
+  @@unique([employeeId, date, trigger])
   @@index([employeeId, date])
   @@index([status])
 }

@@ -56,7 +56,7 @@ export const calculatePay = (input: PayInput, rules: Settings): PayResult => {
 
   add('ABSENCE', absentDays * rules.absenceDeductionDays * daily, { quantity: absentDays });
   add('UNPAID_LEAVE', unpaidLeaveDays * daily, { quantity: unpaidLeaveDays });
-  add('LATENESS', lateMinutes * perMinute, { quantity: lateMinutes });
+  add('LATENESS', lateMinutes * perMinute * rules.latenessDeductionRate, { quantity: lateMinutes });
   for (const p of input.penalties) {
     if (p.method === 'WARNING') continue;
     add('PENALTY', p.method === 'DAYS' ? p.value * daily : p.value, { label: p.name, labelEn: p.nameEn, refId: p.id, ...(p.method === 'DAYS' && { quantity: p.value }) });

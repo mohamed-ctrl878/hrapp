@@ -102,8 +102,12 @@ export const reportRoutes = () => {
     const q = outputSchema.extend({ month: monthSchema, branchId: z.uuid().optional() }).parse(req.query);
     const month = isoDate(q.month).slice(0, 7);
     const subtitle = await subtitleFor(q, `${labels(q.lang).month} ${month}`);
-    await send(res, `payroll-${month}`, q, () => payrollSheet(q.month, q.branchId, q.lang, subtitle));
-    if (q.format !== 'json') await audit(prisma, req, { action: 'EXPORT', entity: 'PayrollRun', after: { month, format: q.format } });
+    await send(res, `payroll-${month}`, q, async () => {
+      const report = await payrollSheet(q.month, q.branchId, q.lang, subtitle);
+      // Recorded before the file leaves, so no export goes unrecorded.
+      if (q.format !== 'json') await audit(prisma, req, { action: 'EXPORT', entity: 'PayrollRun', after: { month, format: q.format } });
+      return report;
+    });
   });
 
   router.get('/payslip/:id', authorize('payslips.read'), async (req, res) => {

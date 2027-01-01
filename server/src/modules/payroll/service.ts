@@ -4,6 +4,7 @@ import { daysBetween, todayIn } from '../../lib/dates.js';
 import { conflict, notFound } from '../../lib/errors.js';
 import { type Db, prisma } from '../../lib/prisma.js';
 import { recomputeWhere } from '../attendance/service.js';
+import { applyRules } from '../penalties/rules.js';
 import { getSettings } from '../settings/service.js';
 import { calculatePay, type PayLine, type PayResult } from './calculate.js';
 
@@ -36,6 +37,26 @@ const computeMonth = async (db: Db, month: Date) => {
   const byEmployee = new Map<string, typeof days>();
   for (const d of days) byEmployee.set(d.employeeId, [...(byEmployee.get(d.employeeId) ?? []), d]);
 
+  // Where a penalty stands in for the time lost, that time is not deducted as well.
+  // One still waiting for a decision counts too: if approved later, it is deducted in a later month.
+  const replaced = await db.penalty.findMany({
+    where: { replacesTime: true, date: inMonth, status: { in: ['PENDING', 'APPROVED'] } }, select: { employeeId: true, date: true, trigger: true },
+  });
+  const covered = new Map<string, { late: number; absent: number }>();
+  if (replaced.length) {
+    const key = (d: { employeeId: string; date: Date }) => `${d.employeeId}/${d.date.getTime()}`;
+    const rows = await db.attendanceDay.findMany({ where: { date: inMonth, employeeId: { in: [...new Set(replaced.map((p) => p.employeeId))] } } });
+    const dayOf = new Map(rows.map((d) => [key(d), d]));
+    for (const p of replaced) {
+      const day = dayOf.get(key(p));
+      const sum = covered.get(p.employeeId) ?? { late: 0, absent: 0 };
+      if (p.trigger === 'LATE') sum.late += day?.lateMinutes ?? 0;
+      if (p.trigger === 'EARLY_LEAVE') sum.late += day?.earlyLeaveMinutes ?? 0;
+      if (p.trigger === 'ABSENCE' && day?.status === 'ABSENT') sum.absent += 1;
+      covered.set(p.employeeId, sum);
+    }
+  }
+
   const payslips: Computed[] = [];
   const withoutSalary: { id: string; code: string; name: string; nameEn: string | null }[] = [];
   for (const e of employees) {
@@ -56,9 +77,9 @@ const computeMonth = async (db: Db, month: Date) => {
         employedDays: daysBetween(first, last) + 1,
         components: e.components.map((c) => ({ ...c, amount: c.amount.toNumber() })),
         attendance: {
-          absentDays: count((d) => d.status === 'ABSENT'),
+          absentDays: count((d) => d.status === 'ABSENT') - (covered.get(e.id)?.absent ?? 0),
           unpaidLeaveDays: count((d) => d.status === 'LEAVE' && d.unpaidLeave),
-          lateMinutes: mine.reduce((n, d) => n + (d._sum.lateMinutes ?? 0) + (d._sum.earlyLeaveMinutes ?? 0), 0),
+          lateMinutes: mine.reduce((n, d) => n + (d._sum.lateMinutes ?? 0) + (d._sum.earlyLeaveMinutes ?? 0), 0) - (covered.get(e.id)?.late ?? 0),
           overtimeMinutes: mine.reduce((n, d) => n + (d._sum.overtimeMinutes ?? 0), 0),
         },
         penalties: e.penalties.map((p) => ({ id: p.id, name: p.penaltyType.name, nameEn: p.penaltyType.nameEn, method: p.method, value: p.value.toNumber() })),
@@ -88,6 +109,9 @@ export const processRun = async (id: string) => {
   if (run.status === 'LOCKED') throw conflict('RUN_LOCKED', 'This payroll is locked');
   if (run.month > todayIn(config.DEFAULT_TIMEZONE)) throw conflict('MONTH_NOT_STARTED', 'This month has not started yet');
   await recomputeWhere({}, run.month, monthEnd(run.month));
+  // Once the month is over there is no later chance to penalise it, so the usual delay does not apply.
+  const over = todayIn(config.DEFAULT_TIMEZONE) > monthEnd(run.month);
+  await applyRules(run.month, monthEnd(run.month), { skipDelay: over });
   return prisma.$transaction(
     async (tx) => {
       await openRun(tx, id);

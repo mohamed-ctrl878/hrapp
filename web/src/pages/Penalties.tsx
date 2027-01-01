@@ -6,22 +6,18 @@ import { useAuth } from '../auth/AuthContext';
 import { CrudPage } from '../components/CrudPage';
 import { DecisionButtons, REQUEST_STATUSES, RequestStatus } from '../components/Decision';
 import { EntityForm } from '../components/form';
+import { type PenaltyEffect, useEffectText } from '../components/penalty-effect';
+import { PenaltyRules } from '../components/PenaltyRules';
 import { Tabs } from '../components/Tabs';
 import { Button, Modal, PageHeader, useErrorText, useToast } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDate, formatMoney, formatNumber, today } from '../lib/format';
 import { branchSource, employeeSource, enumOptions, listSource, localName, type Named } from '../lib/options';
 
-type Method = 'WARNING' | 'DAYS' | 'FIXED';
-interface Penalty { id: string; status: string; date: string; reason: string; method: Method; value: string; attachmentName: string | null; employee: Named & { branch: Named }; penaltyType: Named }
+type Method = PenaltyEffect['method'];
+interface Penalty { id: string; status: string; date: string; reason: string; method: Method; value: string; trigger?: string | null; minutes?: number | null; occurrence?: number | null; attachmentName: string | null; employee: Named & { branch: Named }; penaltyType: Named }
 interface PenaltyType extends Named { method: Method; value: string; isActive: boolean }
 interface Advance { id: string; status: string; amount: string; installments: number; startMonth: string; employee: Named & { branch: Named }; schedule: { amount: string; paidAt: string | null }[] }
-
-const useEffectText = () => {
-  const { t } = useTranslation();
-  return (p: { method: Method; value: string }) =>
-    p.method === 'WARNING' ? t('penalties.noEffect') : p.method === 'DAYS' ? t('penalties.daysEffect', { value: formatNumber(p.value, Number(p.value) % 1 ? 2 : 0) }) : formatMoney(p.value);
-};
 
 const PenaltyList = () => {
   const { t } = useTranslation();
@@ -42,7 +38,9 @@ const PenaltyList = () => {
           { key: 'date', label: t('common.date'), render: (p) => formatDate(p.date) },
           { key: 'penaltyType', label: t('penalties.type'), render: (p) => localName(p.penaltyType) },
           { key: 'value', label: t('penalties.effect'), render: effect },
-          { key: 'reason', label: t('common.reason') },
+          { key: 'reason', label: t('common.reason'), render: (p) => (p.trigger
+            ? t(p.minutes ? 'penalties.autoReasonMinutes' : 'penalties.autoReason', { rule: p.reason, trigger: t(`enums.violation.${p.trigger}`), minutes: formatNumber(p.minutes), occurrence: formatNumber(p.occurrence) })
+            : p.reason) },
           { key: 'attachmentName', label: t('penalties.attachment'), render: (p) => (p.attachmentName ? <Button variant="ghost" onClick={() => void api.download(`/penalties/${p.id}/attachment`, p.attachmentName!).catch((e) => toast(errorText(e), 'bad'))}><Paperclip size={15} />{p.attachmentName}</Button> : '—') },
           { key: 'status', label: t('common.status'), render: (p) => <RequestStatus status={p.status} /> },
         ]}
@@ -131,6 +129,7 @@ export default function Penalties() {
         <Tabs label={t('penalties.title')} tabs={[
           { id: 'penalties', label: t('penalties.penalties'), content: () => <PenaltyList /> },
           { id: 'advances', label: t('penalties.advances'), content: () => <Advances /> },
+          { id: 'rules', label: t('rules.title'), content: () => <PenaltyRules /> },
           { id: 'types', label: t('penalties.types'), content: () => <Types /> },
         ]} />
       ) : <PenaltyList />}

@@ -19,6 +19,7 @@ import { notificationRoutes } from './modules/notifications/routes.js';
 import { branchLookup, branchRoutes, departmentRoutes, gradeRoutes, positionRoutes } from './modules/organization/routes.js';
 import { payrollRoutes } from './modules/payroll/routes.js';
 import { advanceRoutes, penaltyRoutes, penaltyTypeRoutes } from './modules/penalties/routes.js';
+import { penaltyRuleRoutes } from './modules/penalties/rule-routes.js';
 import { reportRoutes } from './modules/reports/routes.js';
 import { holidayRoutes, scheduleRoutes, shiftRoutes } from './modules/schedules/routes.js';
 import { settingsRoutes } from './modules/settings/routes.js';
@@ -65,6 +66,7 @@ export const createApp = () => {
   api.use('/leaves', leaveRoutes());
   api.use('/permissions', permissionRoutes());
   api.use('/penalty-types', penaltyTypeRoutes());
+  api.use('/penalty-rules', penaltyRuleRoutes());
   api.use('/penalties', penaltyRoutes());
   api.use('/advances', advanceRoutes());
   api.use('/payroll', payrollRoutes());
