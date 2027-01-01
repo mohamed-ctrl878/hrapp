@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { attendanceRoutes, employeeAttendanceRoute } from './modules/attendance/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { apiKeyRoutes, deviceRoutes, punchRoute } from './modules/devices/routes.js';
 import { employeeRoutes } from './modules/employees/routes.js';
 import { branchLookup, branchRoutes, departmentRoutes, gradeRoutes, positionRoutes } from './modules/organization/routes.js';
 import { holidayRoutes, scheduleRoutes, shiftRoutes } from './modules/schedules/routes.js';
@@ -34,6 +35,9 @@ export const createApp = () => {
 
   api.use('/auth', authRoutes());
 
+  // The sync service signs in with an API key, which opens this one endpoint only.
+  punchRoute(api);
+
   // Everything below needs a signed-in user.
   api.use(authenticate);
   api.use('/users', userRoutes());
@@ -47,6 +51,8 @@ export const createApp = () => {
   api.use('/employees', employeeRoutes());
   employeeAttendanceRoute(api);
   api.use('/attendance', attendanceRoutes());
+  api.use('/devices', deviceRoutes());
+  api.use('/api-keys', apiKeyRoutes());
   api.use('/shifts', shiftRoutes());
   api.use('/schedules', scheduleRoutes());
   api.use('/holidays', holidayRoutes());

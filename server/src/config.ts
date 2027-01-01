@@ -12,6 +12,8 @@ const schema = z.object({
   LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   /** Decides what "today" is when a view spans branches. */
   DEFAULT_TIMEZONE: z.string().default('Africa/Cairo'),
+  /** A device that has not reported for this long is offline. */
+  DEVICE_OFFLINE_MINUTES: z.coerce.number().int().positive().default(5),
   UPLOAD_DIR: z.string().default('uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(5),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),

@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { addDays, todayIn } from '../lib/dates.js';
 import { logger } from '../lib/logger.js';
 import { recomputeWhere } from '../modules/attendance/service.js';
+import { markSilentDevicesOffline } from '../modules/devices/service.js';
 
 /** Marks absences and closes finished days even when nobody punches. */
 const refreshAttendance = () => {
@@ -22,6 +23,6 @@ const every = (minutes: number, name: string, job: () => Promise<unknown>) => {
 };
 
 export const startJobs = () => {
-  const timers = [every(10, 'attendance', refreshAttendance)];
+  const timers = [every(10, 'attendance', refreshAttendance), every(1, 'devices', () => markSilentDevicesOffline())];
   return () => timers.forEach(clearInterval);
 };

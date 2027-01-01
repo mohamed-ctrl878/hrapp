@@ -9,6 +9,7 @@ import { dateSchema } from '../../lib/schemas.js';
 import { assertBranch, employeeScope, findEmployee } from '../../lib/scope.js';
 import { removeFile, sendFile, storeFile, upload } from '../../lib/uploads.js';
 import { authorize } from '../../middleware/auth.js';
+import { attachUnmatched } from '../devices/service.js';
 import { employeeQuery, employeeSchema } from './schemas.js';
 import { checkLinks, createEmployee, employeeInclude, headcount } from './service.js';
 
@@ -51,6 +52,7 @@ export const employeeRoutes = () => {
       await audit(tx, req, { action: 'CREATE', entity: 'Employee', entityId: created.id, after: created });
       return created;
     });
+    await attachUnmatched(employee);
     res.status(201).json({ data: employee });
   });
 
@@ -66,6 +68,7 @@ export const employeeRoutes = () => {
       await audit(tx, req, { action: 'UPDATE', entity: 'Employee', entityId: before.id, before, after: updated });
       return updated;
     });
+    await attachUnmatched(employee);
     res.json({ data: employee });
   });
 

@@ -31,6 +31,7 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
         ]);
         const byEmployee = new Map<string, Date[]>();
         for (const p of punches) {
+          if (!p.employeeId) continue;
           const list = byEmployee.get(p.employeeId);
           if (list) list.push(p.timestamp);
           else byEmployee.set(p.employeeId, [p.timestamp]);
@@ -61,9 +62,10 @@ export const recomputeWhere = async (where: Prisma.EmployeeWhereInput, from: Dat
 };
 
 /** Recalculates the days that a set of punches can affect. */
-export const recomputePunches = async (punches: { employeeId: string; timestamp: Date }[]) => {
+export const recomputePunches = async (punches: { employeeId: string | null; timestamp: Date }[]) => {
   const ranges = new Map<string, { from: number; to: number }>();
   for (const p of punches) {
+    if (!p.employeeId) continue;
     const t = p.timestamp.getTime();
     const r = ranges.get(p.employeeId);
     ranges.set(p.employeeId, { from: Math.min(r?.from ?? t, t), to: Math.max(r?.to ?? t, t) });
