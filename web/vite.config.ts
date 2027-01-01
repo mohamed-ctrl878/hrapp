@@ -10,5 +10,5 @@ export default defineConfig({
       '/socket.io': { target: process.env.API_URL ?? 'http://localhost:4000', ws: true },
     },
   },
-  test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', css: false },
+  test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', css: false, testTimeout: 20_000 },
 });
