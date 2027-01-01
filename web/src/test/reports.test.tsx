@@ -40,3 +40,30 @@ it('offers employees their own reports only', async () => {
   expect(screen.queryByLabelText('Employee')).toBeNull();
   expect(screen.queryByRole('tab', { name: 'Payroll' })).toBeNull();
 });
+
+it('emails several reports, starting from the filters on screen', async () => {
+  window.history.pushState({}, '', '/reports?tab=lateness');
+  let refuse = true;
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'reports.read': 'all', 'reports.email': 'all', 'payroll.manage': 'all' }), 'GET /branch-options': () => list([{ id: 'b1', name: 'Cairo' }]), 'GET /employees': () => list([]),
+    'GET /reports/lateness': () => ({ data: report }), 'POST /reports/email': () => (refuse ? errorResponse(409, 'MAIL_NOT_CONFIGURED') : { data: { sent: 2, reports: 2 } }),
+  });
+  render(<App />);
+  await screen.findByRole('option', { name: 'Cairo' });
+  await userEvent.selectOptions(screen.getByLabelText('Branch'), 'b1');
+  await userEvent.click(screen.getByRole('button', { name: 'Send by email' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('checkbox', { name: 'Lateness' })).toBeChecked();
+  expect(dialog.queryByLabelText(/^Payroll month/)).toBeNull();
+  await userEvent.click(dialog.getByRole('checkbox', { name: 'Payroll' }));
+  expect(dialog.getByLabelText(/^Payroll month/)).toBeInTheDocument();
+  await userEvent.type(dialog.getByLabelText(/^Recipient email/), 'a@x.co, b@x.co');
+  await userEvent.click(dialog.getByRole('button', { name: 'Send' }));
+  expect(await dialog.findByText(/Email is not set up yet/)).toBeInTheDocument();
+  refuse = false;
+  await userEvent.click(dialog.getByRole('button', { name: 'Send' }));
+  await screen.findByText('Message sent. Reports: 2, recipients: 2');
+  const sent = calls.filter((c) => c.key === 'POST /reports/email').at(-1)!.body as { filters: object };
+  expect(sent).toMatchObject({ to: ['a@x.co', 'b@x.co'], reports: ['lateness', 'payroll'], format: 'xlsx', filters: { branchId: 'b1', to: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) } });
+  expect(sent.filters).not.toHaveProperty('groupBy');
+});

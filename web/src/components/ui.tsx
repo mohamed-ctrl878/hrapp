@@ -23,8 +23,8 @@ export const useErrorText = () => {
     (e: unknown) => {
       if (!(e instanceof ApiError)) return t('errors.UNKNOWN');
       const text = i18n.exists(`errors.${e.code}`) ? t(`errors.${e.code}`) : e.message;
-      const fields = Array.isArray(e.details) ? e.details.map((d) => d?.path).filter(Boolean).join(', ') : '';
-      return e.code === 'VALIDATION_ERROR' && fields ? `${text} (${fields})` : text;
+      const fields = Array.isArray(e.details) ? e.details.map((d) => (typeof d === 'string' ? d : d?.path)).filter(Boolean).join(', ') : '';
+      return fields && ['VALIDATION_ERROR', 'MAIL_REJECTED'].includes(e.code) ? `${text} (${fields})` : text;
     },
     [t, i18n],
   );

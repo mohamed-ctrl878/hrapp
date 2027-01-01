@@ -33,6 +33,7 @@ export const PERMISSIONS = {
   'settings.manage': { [ADMIN]: 'all' },
   'audit.read': { [HR]: 'all', [ADMIN]: 'all' },
   'reports.read': { [HR]: 'all', [BRANCH]: 'branch', [EMPLOYEE]: 'self' },
+  'reports.email': { [HR]: 'all', [BRANCH]: 'branch' },
   'dashboard.read': { [HR]: 'all', [BRANCH]: 'branch' },
 } as const satisfies Record<string, Partial<Record<Role, Scope>>>;
 

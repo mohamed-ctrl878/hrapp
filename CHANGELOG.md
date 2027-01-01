@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.0
+Reports can be emailed: choose the reports, the filters, Excel or PDF, and up to ten addresses. Needs a mail server in the configuration.
+
 ## 1.4.0
 Attendance rewards: a bonus, in days or money, for a whole month within set limits on lateness, absence, and leave.
 
