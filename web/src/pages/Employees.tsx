@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { CrudPage } from '../components/CrudPage';
 import { type Papers, PapersBadge } from '../components/Documents';
 import type { FieldDef } from '../components/form';
+import { Avatar, type Photo } from '../components/Photo';
 import { DocumentTypes, PapersTable } from '../components/PapersTable';
 import { Tabs } from '../components/Tabs';
 import { Badge, PageHeader, type Tone } from '../components/ui';
@@ -12,7 +13,7 @@ import { branchSource, departmentSource, employeeSource, enumOptions, listSource
 
 export interface Employee extends Named {
   code: string; nationalId: string; hireDate: string; terminationDate: string | null; status: string; phone: string | null; email: string | null; address: string | null; deviceUserId: string | null;
-  branchId: string; branch: Named; department: Named | null; position: Named | null; grade: Named | null; manager: Named | null; papers: Papers;
+  branchId: string; branch: Named; department: Named | null; position: Named | null; grade: Named | null; manager: Named | null; papers: Papers; photo: Photo | null;
 }
 export const STATUS_TONE: Record<string, Tone> = { ACTIVE: 'good', SUSPENDED: 'warn', ON_LEAVE: 'info', TERMINATED: 'neutral' };
 
@@ -50,7 +51,7 @@ const EmployeeList = () => {
       ]}
       columns={[
         { key: 'code', label: t('employees.code') },
-        { key: 'name', label: t('common.name'), render: (e) => <Link to={`/employees/${e.id}`}>{localName(e)}</Link> },
+        { key: 'name', label: t('common.name'), render: (e) => <Link className="with-avatar" to={`/employees/${e.id}`}><Avatar employee={e} />{localName(e)}</Link> },
         { key: 'branch', label: t('org.branch'), render: (e) => localName(e.branch) },
         { key: 'department', label: t('org.department'), render: (e) => localName(e.department) },
         { key: 'position', label: t('org.position'), render: (e) => localName(e.position) },

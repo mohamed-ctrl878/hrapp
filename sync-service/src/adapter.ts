@@ -1,5 +1,6 @@
 import type { Socket } from 'node:net';
 import type { DeviceConfig } from './config.js';
+import { readUserPhotos } from './photos.js';
 
 export interface DeviceRecord {
   deviceUserId: string;
@@ -11,6 +12,8 @@ export interface DeviceRecord {
 export interface DeviceAdapter {
   /** Calls `onClock` with the device's current time, if the device tells it. */
   readAll(device: DeviceConfig, onClock?: (clock: string) => void): Promise<DeviceRecord[]>;
+  /** Hands over the stored photo of each user, or null. Absent for models without photos. */
+  readPhotos?(device: DeviceConfig, users: string[], onPhoto: (user: string, photo: Buffer | null) => Promise<void>): Promise<void>;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -92,6 +95,10 @@ const reason = (e: unknown): string => {
 
 export class ZkAdapter implements DeviceAdapter {
   constructor(private readonly timeout: number, private readonly create: ZkFactory = defaultFactory) {}
+
+  readPhotos(device: DeviceConfig, users: string[], onPhoto: (user: string, photo: Buffer | null) => Promise<void>) {
+    return readUserPhotos(device, users, this.timeout, onPhoto);
+  }
 
   async readAll(device: DeviceConfig, onClock?: (clock: string) => void): Promise<DeviceRecord[]> {
     const client = await this.create(device.ip, device.port, this.timeout);

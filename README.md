@@ -35,11 +35,11 @@ The sync service must run where it can reach the devices on TCP port 4370, often
 3. Set `SYNC_API_KEY` in `.env`. On another machine, also set `SYNC_API_URL` to the public address.
 4. `docker compose --profile sync up -d sync-service` (add `--no-deps` on another machine).
 
-An employee is linked to punches by the device user number on their profile. Punches from numbers nobody has are kept and listed on the Devices page. If the API is unreachable, punches wait on disk.
+An employee is linked to punches by the device user number on their profile. Punches from numbers nobody has are kept and listed on the Devices page. If the API is unreachable, punches wait on disk. The user photo stored on the device becomes the employee's profile picture, unless HR uploads one or turns this off under Settings.
 
 Set each device to the branch's local time, and check it when daylight saving time changes. The system warns when a device clock is off by more than the limit under Settings, and does not count punches dated in the future.
 
-> Reading records and the clock has been tried on one physical device. Models differ, so try yours before relying on it for payroll. Devices protected by a Comm Key are not supported.
+> Reading records, the clock, and user photos has been tried on one physical device (a ZKTeco MB20). Models differ, so try yours before relying on it for payroll. Devices protected by a Comm Key are not supported.
 
 ### Email
 

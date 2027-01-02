@@ -1,6 +1,6 @@
 import { pino } from 'pino';
 import { ZkAdapter } from './adapter.js';
-import { createSender, type PunchBatch } from './api.js';
+import { createPhotoSender, createSender, type PunchBatch } from './api.js';
 import { loadConfig } from './config.js';
 import { DiskQueue } from './queue.js';
 import { Syncer } from './syncer.js';
@@ -17,7 +17,7 @@ process.on('unhandledRejection', (err) => log.warn({ err }, 'Ignored an error le
 const config = loadConfig();
 const queue = new DiskQueue<PunchBatch>(config.DATA_DIR);
 await queue.init();
-const syncer = new Syncer({ adapter: new ZkAdapter(config.DEVICE_TIMEOUT_MS), send: createSender(config.API_URL, config.API_KEY), queue, dataDir: config.DATA_DIR, log });
+const syncer = new Syncer({ adapter: new ZkAdapter(config.DEVICE_TIMEOUT_MS), send: createSender(config.API_URL, config.API_KEY), sendPhoto: createPhotoSender(config.API_URL, config.API_KEY), queue, dataDir: config.DATA_DIR, log });
 
 let stopping = false;
 const stop = new AbortController();

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { crudRoutes } from '../../lib/crud.js';
 import { prisma } from '../../lib/prisma.js';
 import { nameSchema, optionalText } from '../../lib/schemas.js';
+import { photoInclude, presentPhoto } from './photos.js';
 
 export const documentTypeRoutes = () =>
   crudRoutes({
@@ -27,16 +28,16 @@ export const papersWhere = async (state: 'complete' | 'missing' | undefined): Pr
     : { OR: types.map((typeId) => ({ documents: { none: { typeId } }, exemptions: { none: { typeId } } })) };
 };
 
-export const papersInclude = { documents: { select: { typeId: true } }, exemptions: { select: { typeId: true } } } satisfies Prisma.EmployeeInclude;
-type WithPapers = { documents: { typeId: string }[]; exemptions: { typeId: string }[] };
+export const papersInclude = { documents: { select: { typeId: true } }, exemptions: { select: { typeId: true } }, ...photoInclude } satisfies Prisma.EmployeeInclude;
+type WithPapers = { documents: { typeId: string }[]; exemptions: { typeId: string }[]; photo: Parameters<typeof presentPhoto>[0] };
 
-/** Replaces the raw records with the state of each required paper. An uploaded paper counts even for someone exempt from it. */
+/** Replaces the raw records with the state of each required paper, and the photo with what a screen needs. An uploaded paper counts even for someone exempt from it. */
 export const withPapers = async <T extends WithPapers>(rows: T[]) => {
   const required = await requiredTypes();
-  return rows.map(({ documents, exemptions, ...employee }) => {
+  return rows.map(({ documents, exemptions, photo, ...employee }) => {
     const has = (list: { typeId: string }[], id: string) => list.some((x) => x.typeId === id);
     const uploaded = required.filter((id) => has(documents, id));
     const exempt = required.filter((id) => !uploaded.includes(id) && has(exemptions, id));
-    return { ...employee, papers: { uploaded, exempt, missing: required.filter((id) => !uploaded.includes(id) && !exempt.includes(id)) } };
+    return { ...employee, photo: presentPhoto(photo), papers: { uploaded, exempt, missing: required.filter((id) => !uploaded.includes(id) && !exempt.includes(id)) } };
   });
 };

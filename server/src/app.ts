@@ -12,7 +12,7 @@ import { attendanceRoutes, employeeAttendanceRoute } from './modules/attendance/
 import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { dashboardRoutes } from './modules/dashboard/routes.js';
-import { apiKeyRoutes, deviceRoutes, punchRoute } from './modules/devices/routes.js';
+import { apiKeyRoutes, deviceRoutes, syncRoutes } from './modules/devices/routes.js';
 import { documentTypeRoutes } from './modules/employees/papers.js';
 import { employeeRoutes } from './modules/employees/routes.js';
 import { leaveBalanceRoutes, leaveRoutes, leaveTypeRoutes, permissionRoutes } from './modules/leaves/routes.js';
@@ -44,8 +44,8 @@ export const createApp = () => {
 
   api.use('/auth', authRoutes());
 
-  // The sync service signs in with an API key, which opens this one endpoint only.
-  punchRoute(api);
+  // The sync service signs in with an API key, which opens these endpoints only.
+  syncRoutes(api);
 
   // Everything below needs a signed-in user.
   api.use(authenticate);

@@ -7,7 +7,7 @@ export const devices = defineStrings(
       sync: 'مزامنة الآن', syncRequested: 'ستبدأ المزامنة خلال لحظات', newKey: 'مفتاح جديد', keyName: 'اسم المفتاح', keyOnce: 'انسخ المفتاح الآن. لن يظهر مرة أخرى.', revoke: 'إلغاء المفتاح', revoked: 'ملغى', lastUsed: 'آخر استخدام', number: 'الرقم على الجهاز', count: 'عدد البصمات', lastPunch: 'آخر بصمة',
       unmatchedHint: 'اكتب الرقم في ملف الموظف، فتُنسب إليه هذه البصمات تلقائيًا.',
     },
-    settings: { deviceClockToleranceMinutes: 'أقصى فرق مسموح في ساعة جهاز البصمة (دقيقة)' },
+    settings: { deviceClockToleranceMinutes: 'أقصى فرق مسموح في ساعة جهاز البصمة (دقيقة)', deviceUserPhotos: 'عرض صورة المستخدم من جهاز البصمة كصورة شخصية للموظف' },
     errors: { DEVICE_INACTIVE: 'الجهاز موقوف في النظام', DEVICE_HAS_RECORDS: 'للجهاز سجلات في فرعه الحالي. أضفه كجهاز جديد بدلًا من نقله.' },
   },
   {
@@ -16,7 +16,7 @@ export const devices = defineStrings(
       sync: 'Sync now', syncRequested: 'The sync will start in a moment', newKey: 'New key', keyName: 'Key name', keyOnce: 'Copy the key now. It will not be shown again.', revoke: 'Revoke key', revoked: 'Revoked', lastUsed: 'Last used', number: 'Device number', count: 'Punches', lastPunch: 'Last punch',
       unmatchedHint: 'Enter the number in the employee’s record, and these punches move to them automatically.',
     },
-    settings: { deviceClockToleranceMinutes: 'Largest allowed error of a device clock (minutes)' },
+    settings: { deviceClockToleranceMinutes: 'Largest allowed error of a device clock (minutes)', deviceUserPhotos: 'Use the user photo on the fingerprint device as the profile picture' },
     errors: { DEVICE_INACTIVE: 'This device is turned off in the system', DEVICE_HAS_RECORDS: 'This device has records in its current branch. Add it as a new device instead of moving it.' },
   },
 );

@@ -10,6 +10,10 @@ export const employees = defineStrings(
     profile: {
       overview: 'نظرة عامة', thisMonth: 'هذا الشهر', work: 'العمل', personal: 'البيانات الشخصية', today: 'اليوم', hours: 'مواعيد العمل', penalties: 'كل الجزاءات المعتمدة', missingPapers: 'أوراق ناقصة', leaveLeft: 'المتبقي من الإجازات', changes: 'سجل التعديلات',
     },
+    photo: {
+      title: 'الصورة الشخصية', change: 'تغيير الصورة الشخصية', upload: 'رفع صورة', remove: 'إزالة الصورة', useDevice: 'استخدم صورة جهاز البصمة', requested: 'ستصل الصورة من الجهاز خلال دقيقة تقريبًا',
+      fromDevice: 'هذه الصورة من جهاز البصمة، وتتحدث وحدها إذا تغيرت على الجهاز.', manual: 'هذه الصورة مرفوعة من النظام، ولن يغيرها جهاز البصمة.', none: 'لا توجد صورة بعد.',
+    },
     papers: {
       title: 'متابعة الأوراق', state: 'الأوراق', complete: 'مكتملة', incomplete: 'ناقصة', missingCount: 'ناقص {{count}}', required: 'الأوراق المطلوبة', files: 'كل الملفات', upload: 'رفع',
       uploaded: 'موجودة', missing: 'ناقصة', exempt: 'لا تلزمه', notNeeded: 'لا تلزم هذا الموظف', needAgain: 'اجعلها مطلوبة',
@@ -32,6 +36,10 @@ export const employees = defineStrings(
     },
     profile: {
       overview: 'Overview', thisMonth: 'This month', work: 'Work', personal: 'Personal details', today: 'Today', hours: 'Working hours', penalties: 'All approved penalties', missingPapers: 'Missing papers', leaveLeft: 'Leave remaining', changes: 'Changes',
+    },
+    photo: {
+      title: 'Profile picture', change: 'Change the profile picture', upload: 'Upload a picture', remove: 'Remove the picture', useDevice: 'Use the fingerprint device’s photo', requested: 'The photo will arrive from the device in about a minute',
+      fromDevice: 'This picture comes from the fingerprint device, and follows any change made there.', manual: 'This picture was uploaded here, and the fingerprint device will not replace it.', none: 'There is no picture yet.',
     },
     papers: {
       title: 'Papers', state: 'Papers', complete: 'Complete', incomplete: 'Incomplete', missingCount: '{{count}} missing', required: 'Required papers', files: 'All files', upload: 'Upload',

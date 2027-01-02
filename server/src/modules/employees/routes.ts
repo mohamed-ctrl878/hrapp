@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { Router } from 'express';
+import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
@@ -11,6 +11,7 @@ import { removeFile, sendFile, storeFile, upload } from '../../lib/uploads.js';
 import { authorize } from '../../middleware/auth.js';
 import { attachUnmatched } from '../devices/service.js';
 import { papersInclude, papersWhere, withPapers } from './papers.js';
+import { dropPhotoOfOldNumber, photoName, resetPhoto, setManualPhoto } from './photos.js';
 import { employeeQuery, employeeSchema } from './schemas.js';
 import { checkLinks, createEmployee, employeeInclude, headcount } from './service.js';
 
@@ -66,11 +67,14 @@ export const employeeRoutes = () => {
     await checkLinks({ ...before, ...rest });
     // Setting any other status on a terminated employee rehires them.
     const data = { ...rest, ...(code && { code }), ...(rest.status && { terminationDate: null }) };
+    let oldPhoto: string | null = null;
     const employee = await prisma.$transaction(async (tx) => {
       const updated = await tx.employee.update({ where: { id: before.id }, data, include: employeeInclude });
       await audit(tx, req, { action: 'UPDATE', entity: 'Employee', entityId: before.id, before, after: updated });
+      oldPhoto = await dropPhotoOfOldNumber(tx, before, updated);
       return updated;
     });
+    if (oldPhoto) await removeFile(oldPhoto);
     await attachUnmatched(employee);
     res.json({ data: employee });
   });
@@ -89,6 +93,46 @@ export const employeeRoutes = () => {
       await audit(tx, req, { action: 'TERMINATE', entity: 'Employee', entityId: before.id, before, after });
     });
     res.status(204).end();
+  });
+
+  const PICTURES = ['image/jpeg', 'image/png'];
+  const photoChange = async (req: Request, action: string, change: (tx: Prisma.TransactionClient, id: string) => Promise<string | null>) => {
+    const { id } = await findEmployee(req, idParam(req.params));
+    const old = await prisma.$transaction(async (tx) => {
+      const replaced = await change(tx, id);
+      await audit(tx, req, { action, entity: 'EmployeePhoto', entityId: id });
+      return replaced;
+    });
+    if (old) await removeFile(old);
+  };
+
+  router.get('/:id/photo', authorize('employees.read'), async (req, res) => {
+    const employee = await findEmployee(req, idParam(req.params));
+    const photo = await prisma.employeePhoto.findUnique({ where: { employeeId: employee.id } });
+    if (!photo?.storedName) throw notFound('Photo');
+    res.set('Cache-Control', 'private, no-cache');
+    await sendFile(res, { fileName: photoName(employee, photo.storedName), storedName: photo.storedName });
+  });
+
+  router.post('/:id/photo', authorize('employees.write'), upload, async (req, res) => {
+    await findEmployee(req, idParam(req.params));
+    const file = await storeFile(req.file, PICTURES);
+    await photoChange(req, 'UPLOAD', (tx, id) => setManualPhoto(tx, id, { ...file, content: req.file!.buffer })).catch(async (e) => {
+      await removeFile(file.storedName);
+      throw e;
+    });
+    res.status(204).end();
+  });
+
+  router.delete('/:id/photo', authorize('employees.write'), async (req, res) => {
+    await photoChange(req, 'DELETE', (tx, id) => setManualPhoto(tx, id, null));
+    res.status(204).end();
+  });
+
+  /** Goes back to the picture on the fingerprint device, which arrives with the next reading. */
+  router.post('/:id/photo/from-device', authorize('employees.write'), async (req, res) => {
+    await photoChange(req, 'RESET', resetPhoto);
+    res.status(202).json({ data: { requested: true } });
   });
 
   const documentSelect = { id: true, type: { select: { id: true, name: true, nameEn: true } }, fileName: true, mimeType: true, size: true, createdAt: true } as const;

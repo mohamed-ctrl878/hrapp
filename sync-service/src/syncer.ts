@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { DeviceAdapter, DeviceRecord } from './adapter.js';
-import { ApiFailure, type PunchBatch, type SendBatch } from './api.js';
+import { ApiFailure, type PunchBatch, type SendBatch, type SendPhoto } from './api.js';
 import type { DeviceConfig } from './config.js';
 import { type DiskQueue, readJson, writeAtomic } from './queue.js';
 
@@ -8,6 +8,7 @@ interface Logger { info(o: object, m: string): void; warn(o: object, m: string):
 interface Options {
   adapter: DeviceAdapter;
   send: SendBatch;
+  sendPhoto?: SendPhoto;
   queue: DiskQueue<PunchBatch>;
   dataDir: string;
   log: Logger;
@@ -17,6 +18,7 @@ interface Options {
 }
 
 const BATCH = 500;
+const PHOTO_PAUSE_MS = 3600_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const keyOf = (r: DeviceRecord) => `${r.deviceUserId}@${r.timestamp}`;
 /** Shifts a wall-clock string by whole days. */
@@ -25,6 +27,8 @@ const shiftDays = (t: string, days: number) => new Date(Date.parse(`${t}Z`) + da
 export class Syncer {
   private readonly queued = new Map<string, Set<string>>();
   private readonly fullRequested = new Set<string>();
+  /** Users whose photo failed, and until when to leave them. One bad photo must not hold up the rest. */
+  private readonly photoPause = new Map<string, number>();
   private flushing: Promise<void> | null = null;
 
   constructor(private readonly o: Options) {}
@@ -79,16 +83,38 @@ export class Syncer {
     if (sent && full) this.fullRequested.delete(device.id);
     // Sending a long backlog takes time, which is not the clock's fault.
     const now = clock && new Date(Date.parse(`${clock.shown}Z`) + Date.now() - clock.at).toISOString().slice(0, 19);
-    await this.report({ deviceId: device.id, ...(now && { clock: now }), ...(sent && full && { fullSyncDone: true }) });
+    const wanted = await this.report({ deviceId: device.id, ...(now && { clock: now }), ...(sent && full && { fullSyncDone: true }) });
+    if (wanted.length) await this.sendPhotos(device, wanted);
+  }
+
+  /** Photos are a convenience: a failure is logged, and the API asks again next time. */
+  private async sendPhotos(device: DeviceConfig, users: string[]) {
+    const { adapter, sendPhoto, log } = this.o;
+    const left = users.filter((u) => (this.photoPause.get(`${device.id}:${u}`) ?? 0) <= Date.now());
+    if (!adapter.readPhotos || !sendPhoto || !left.length) return;
+    try {
+      let found = 0;
+      await adapter.readPhotos(device, [...left], async (user, photo) => {
+        await sendPhoto(device.id, user, photo);
+        left.shift();
+        if (photo) found += 1;
+      });
+      if (found) log.info({ device: device.id, photos: found }, 'Sent user photos');
+    } catch (e) {
+      this.photoPause.set(`${device.id}:${left[0]}`, Date.now() + PHOTO_PAUSE_MS);
+      log.warn({ device: device.id, user: left[0], error: (e as Error).message }, 'Could not copy a user photo; will try it again in an hour');
+    }
   }
 
   /** Heartbeats are not queued: an old one says nothing. */
-  private async report(batch: PunchBatch) {
+  private async report(batch: PunchBatch): Promise<string[]> {
     try {
       const result = await this.o.send(batch);
       if (result.syncRequested) this.fullRequested.add(batch.deviceId);
+      return result.photosWanted ?? [];
     } catch (e) {
       this.o.log.warn({ error: (e as Error).message }, 'Could not report status');
+      return [];
     }
   }
 

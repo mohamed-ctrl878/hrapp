@@ -10,9 +10,9 @@ export const Button = ({ variant = 'default', ...p }: ButtonHTMLAttributes<HTMLB
 export type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
 export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <span className={`badge badge-${tone}`}>{children}</span>;
 
-export const PageHeader = ({ title, children }: { title: string; children?: ReactNode }) => (
+export const PageHeader = ({ title, icon, children }: { title: string; icon?: ReactNode; children?: ReactNode }) => (
   <header className="page-header">
-    <h1>{title}</h1>
+    {icon ? <div className="page-title">{icon}<h1>{title}</h1></div> : <h1>{title}</h1>}
     <div className="page-actions">{children}</div>
   </header>
 );

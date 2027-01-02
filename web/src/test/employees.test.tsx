@@ -7,7 +7,7 @@ import { list, mockApi, session } from './mock-api';
 const employee = {
   id: 'e1', code: 'EMP-0001', name: 'أحمد', nameEn: 'Ahmed', nationalId: '123', hireDate: '2026-01-01T00:00:00.000Z', terminationDate: null, status: 'ACTIVE', phone: null, email: null, address: null, deviceUserId: '7',
   branchId: 'b1', branch: { id: 'b1', name: 'القاهرة', nameEn: 'Cairo' }, department: null, position: null, grade: null, manager: null,
-  papers: { uploaded: ['t1'], exempt: [], missing: ['t2'] },
+  papers: { uploaded: ['t1'], exempt: [], missing: ['t2'] }, photo: null,
 };
 const types = [{ id: 't1', name: 'ID', isRequired: true, isActive: true }, { id: 't2', name: 'Contract', isRequired: true, isActive: true }, { id: 't3', name: 'Insurance', isRequired: false, isActive: true }];
 
@@ -138,4 +138,28 @@ it('exempts one employee from a paper', async () => {
   render(<App />);
   await userEvent.click(await screen.findByRole('button', { name: 'Not needed from this employee' }));
   await waitFor(() => expect(calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ exempt: true }));
+});
+
+it('lets HR choose the profile picture, or go back to the one on the device', async () => {
+  window.history.pushState({}, '', '/employees/e1');
+  let photo: object | null = null;
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'employees.read': 'all', 'employees.write': 'all' }),
+    'GET /employees/e1': () => ({ data: { ...employee, photo } }),
+    'POST /employees/e1/photo': () => { photo = { version: 'a', fromDevice: false }; return { data: {} }; },
+    'POST /employees/e1/photo/from-device': () => { photo = { version: 'b', fromDevice: true }; return { data: {} }; },
+    'GET /employees/e1/photo': () => ({ data: {} }),
+  });
+  render(<App />);
+  const open = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Change the profile picture' })); return within(screen.getByRole('dialog')); };
+  await userEvent.upload((await open()).getByLabelText('Upload a picture'), new File(['x'], 'me.jpg', { type: 'image/jpeg' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(calls.some((c) => c.key === 'GET /employees/e1/photo')).toBe(true));
+  const dialog = await open();
+  expect(dialog.getByText(/will not replace it/)).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'Use the fingerprint device’s photo' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const after = await open();
+  await after.findByText(/comes from the fingerprint device/);
+  expect(after.queryByRole('button', { name: /^Use the/ })).toBeNull();
 });

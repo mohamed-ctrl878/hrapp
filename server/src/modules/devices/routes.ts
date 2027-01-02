@@ -2,12 +2,13 @@ import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { crudRoutes } from '../../lib/crud.js';
-import { conflict, unauthorized } from '../../lib/errors.js';
+import { conflict, notFound, unauthorized } from '../../lib/errors.js';
 import { idParam } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { nameSchema, optionalText } from '../../lib/schemas.js';
 import { hashToken, randomToken } from '../../lib/tokens.js';
 import { authorize } from '../../middleware/auth.js';
+import { devicePhotoSchema, receiveDevicePhoto } from '../employees/photos.js';
 import { punchBatchSchema, receivePunches } from './service.js';
 
 const checkApiKey = async (req: Request) => {
@@ -17,12 +18,22 @@ const checkApiKey = async (req: Request) => {
   await prisma.apiKey.update({ where: { id: found.id }, data: { lastUsedAt: new Date() } });
 };
 
-/** POST /attendance/punch — the only endpoint an API key opens. */
-export const punchRoute = (router: Router) =>
+/** What an API key opens: sending punches, and the user photos that the answer to them asks for. */
+export const syncRoutes = (router: Router) => {
   router.post('/attendance/punch', async (req, res) => {
     await checkApiKey(req);
     res.json({ data: await receivePunches(punchBatchSchema.parse(req.body)) });
   });
+
+  router.post('/attendance/photo', async (req, res) => {
+    await checkApiKey(req);
+    const { deviceId, deviceUserId, photo } = devicePhotoSchema.parse(req.body);
+    const device = await prisma.device.findUnique({ where: { id: deviceId } });
+    if (!device) throw notFound('Device');
+    if (!device.isActive) throw conflict('DEVICE_INACTIVE', 'This device is turned off in the system');
+    res.json({ data: { changed: await receiveDevicePhoto(device, deviceUserId, photo === null ? null : Buffer.from(photo, 'base64')) } });
+  });
+};
 
 export const deviceRoutes = () => {
   const router = Router();
