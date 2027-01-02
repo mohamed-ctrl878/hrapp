@@ -1,4 +1,4 @@
-import type { Branch, Employee, User } from '@prisma/client';
+import type { Branch, DocumentType, Employee, User } from '@prisma/client';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
 import { as, createBranch, createEmployee, createUser, unique } from './helpers.js';
@@ -98,13 +98,17 @@ describe('headcount', () => {
 });
 
 describe('documents', () => {
+  let types: DocumentType[];
+  beforeAll(async () => {
+    types = await Promise.all([true, true, false].map((isRequired, i) => prisma.documentType.create({ data: { name: `Paper ${i}`, isRequired } })));
+  });
   const pdf = Buffer.from('%PDF-1.4 test');
-  const send = (user: User, id: string, file = pdf, name = 'عقد.pdf') =>
-    as(user).post(`/employees/${id}/documents`).field('type', 'CONTRACT').attach('file', file, name);
+  const send = (user: User, id: string, file = pdf, name = 'عقد.pdf', typeId = types[0]!.id) =>
+    as(user).post(`/employees/${id}/documents`).field('typeId', typeId).attach('file', file, name);
 
   it('uploads, lists, downloads, and deletes', async () => {
     const doc = (await send(hr, colleague.id).expect(201)).body.data;
-    expect(doc).toMatchObject({ fileName: 'عقد.pdf', mimeType: 'application/pdf' });
+    expect(doc).toMatchObject({ fileName: 'عقد.pdf', mimeType: 'application/pdf', type: { name: 'Paper 0' } });
     expect(doc).not.toHaveProperty('storedName');
     const file = await as(self).get(`/employees/${colleague.id}/documents/${doc.id}`).expect(200);
     expect(file.headers['content-disposition']).toMatch(/^attachment/);
@@ -124,6 +128,67 @@ describe('documents', () => {
     await as(hr).get(`/employees/${colleague.id}/documents/${doc.id}`).expect(404);
     await as(manager).get(`/employees/${outsider.id}/documents/${doc.id}`).expect(404);
     await send(manager, outsider.id).expect(404);
+  });
+});
+
+describe('required papers', () => {
+  const file = Buffer.from('%PDF-1.4 test');
+  let worker: Employee, a: DocumentType, b: DocumentType, boss: User, branch: Branch;
+  const upload = (typeId: string) => as(boss).post(`/employees/${worker.id}/documents`).field('typeId', typeId).attach('file', file, 'x.pdf');
+  const papers = async () => (await as(boss).get(`/employees/${worker.id}`).expect(200)).body.data.papers;
+  const listed = async (state: string) => (await as(boss).get(`/employees?papers=${state}`).expect(200)).body.data.map((e: Employee) => e.id);
+  beforeAll(async () => {
+    await prisma.documentType.updateMany({ data: { isRequired: false } });
+    [a, b] = (await Promise.all(['A', 'B'].map((n) => as(hr).post('/document-types', { name: `Required ${n}` }).expect(201)))).map((r) => r.body.data) as [DocumentType, DocumentType];
+    branch = await createBranch();
+    worker = await createEmployee({ branchId: branch.id });
+    boss = await createUser('BRANCH_MANAGER', { branchId: branch.id });
+  });
+
+  it('follows uploads, exemptions, and deletions', async () => {
+    expect((await papers()).missing.sort()).toEqual([a.id, b.id].sort());
+    expect(await listed('missing')).toEqual([worker.id]);
+    const doc = (await upload(a.id).expect(201)).body.data;
+    expect(await papers()).toEqual({ uploaded: [a.id], exempt: [], missing: [b.id] });
+    expect(await listed('complete')).toEqual([]);
+
+    const exempt = (value: boolean) => as(boss).put(`/employees/${worker.id}/document-exemptions/${b.id}`, { exempt: value }).expect(204);
+    await exempt(true);
+    await exempt(true);
+    expect(await papers()).toEqual({ uploaded: [a.id], exempt: [b.id], missing: [] });
+    expect(await listed('complete')).toEqual([worker.id]);
+    expect(await listed('missing')).toEqual([]);
+    expect(await prisma.auditLog.count({ where: { entity: 'DocumentExemption', entityId: worker.id } })).toBe(1);
+    await exempt(false);
+    expect(await listed('missing')).toEqual([worker.id]);
+
+    await upload(b.id).expect(201);
+    expect(await listed('complete')).toEqual([worker.id]);
+    await as(boss).delete(`/employees/${worker.id}/documents/${doc.id}`).expect(204);
+    expect((await papers()).missing).toEqual([a.id]);
+  });
+
+  it('lets HR decide what is required', async () => {
+    await as(hr).put(`/document-types/${a.id}`, { isRequired: false }).expect(200);
+    expect((await papers()).missing).toEqual([]);
+    await as(hr).put(`/document-types/${a.id}`, { isRequired: true, isActive: false }).expect(200);
+    expect((await papers()).missing).toEqual([]);
+    expect((await upload(a.id).expect(400)).body.error.code).toBe('DOCUMENT_TYPE_UNAVAILABLE');
+    // One in use cannot disappear with its files.
+    await as(hr).delete(`/document-types/${b.id}`).expect(409);
+    await as(boss).post('/document-types', { name: 'Mine' }).expect(403);
+  });
+
+  it('keeps exemptions inside the branch, and away from employees', async () => {
+    await as(boss).put(`/employees/${outsider.id}/document-exemptions/${b.id}`, { exempt: true }).expect(404);
+    await as(self).put(`/employees/${colleague.id}/document-exemptions/${b.id}`, { exempt: true }).expect(403);
+    await as(self).get('/document-types').expect(200);
+  });
+
+  it('treats everyone as complete when nothing is required', async () => {
+    await prisma.documentType.updateMany({ data: { isRequired: false } });
+    expect(await listed('complete')).toEqual([worker.id]);
+    expect(await listed('missing')).toEqual([]);
   });
 });
 

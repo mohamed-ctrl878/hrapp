@@ -13,6 +13,7 @@ import { auditRoutes } from './modules/audit/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { dashboardRoutes } from './modules/dashboard/routes.js';
 import { apiKeyRoutes, deviceRoutes, punchRoute } from './modules/devices/routes.js';
+import { documentTypeRoutes } from './modules/employees/papers.js';
 import { employeeRoutes } from './modules/employees/routes.js';
 import { leaveBalanceRoutes, leaveRoutes, leaveTypeRoutes, permissionRoutes } from './modules/leaves/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
@@ -58,6 +59,7 @@ export const createApp = () => {
   api.use('/positions', positionRoutes());
   api.use('/grades', gradeRoutes());
   api.use('/employees', employeeRoutes());
+  api.use('/document-types', documentTypeRoutes());
   employeeAttendanceRoute(api);
   api.use('/attendance', attendanceRoutes());
   api.use('/devices', deviceRoutes());

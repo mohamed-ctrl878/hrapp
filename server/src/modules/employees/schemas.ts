@@ -29,4 +29,4 @@ export const employeeFilters = z.object({
   status: z.enum(EmployeeStatus).optional(),
   search: z.string().trim().optional(),
 });
-export const employeeQuery = paginationSchema.extend(employeeFilters.shape);
+export const employeeQuery = paginationSchema.extend({ ...employeeFilters.shape, papers: z.enum(['complete', 'missing']).optional() });
