@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { formatDate, formatMoney, formatNumber, today } from '../lib/format';
 import { branchSource, departmentSource, enumOptions, localName, type Named } from '../lib/options';
 import { CrudPage } from './CrudPage';
+import { EmployeeLink } from './EmployeeLink';
 import type { Values } from './form';
 import { type PenaltyEffect, useEffectText } from './penalty-effect';
 import { Badge, Button, DataTable, ErrorNote, Modal, useErrorText, useToast } from './ui';
@@ -36,7 +37,7 @@ const Preview = ({ rule, onClose }: { rule: Rule; onClose: () => void }) => {
           {data && <p><strong>{t('rules.summary', { count: data.length, employees: new Set(data.map((h) => h.employee.id)).size, days: formatNumber(sum('DAYS'), sum('DAYS') % 1 ? 2 : 0), amount: formatMoney(sum('FIXED')) })}</strong></p>}
           <DataTable<Hit> rows={data} loading={isLoading} rowKey={(h) => h.employee.id + h.date}
             columns={[
-              { key: 'employee', label: t('employees.employee'), render: (h) => localName(h.employee) },
+              { key: 'employee', label: t('employees.employee'), render: (h) => <EmployeeLink employee={h.employee} tab="attendance" /> },
               { key: 'date', label: t('common.date'), render: (h) => formatDate(h.date) },
               ...(isTimed(rule.trigger) ? [{ key: 'minutes', label: t('rules.minutes'), numeric: true, render: (h: Hit) => formatNumber(h.minutes) }] : []),
               { key: 'occurrence', label: t('rules.occurrence'), numeric: true, render: (h) => formatNumber(h.occurrence) },

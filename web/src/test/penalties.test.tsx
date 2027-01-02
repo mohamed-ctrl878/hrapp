@@ -14,6 +14,8 @@ it('lets HR approve a penalty and create a warning type without a value', async 
   });
   render(<App />);
   expect(await screen.findByText('0.50 days')).toBeInTheDocument();
+  // Without access to profiles, a name is only a name.
+  expect(screen.queryByRole('link', { name: 'Ali' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
   await screen.findByText('Approved', { selector: '.toast' });
   await userEvent.click(screen.getByRole('tab', { name: 'Penalty types' }));
@@ -41,13 +43,14 @@ it('lets HR build a rule step by step, and see what it would do', async () => {
   const type = { id: 't1', name: 'Warning', method: 'WARNING', value: '0' }, half = { id: 't2', name: 'Half', method: 'DAYS', value: '0.5' };
   const rule = { id: 'r1', name: 'Late 15', trigger: 'LATE', minMinutes: 15, branch: null, department: null, autoApprove: true, replacesTime: true, isActive: true, steps: [{ penaltyTypeId: 't1', penaltyType: type }, { penaltyTypeId: 't2', penaltyType: half }] };
   const calls = mockApi({
-    'POST /auth/refresh': () => session({ 'penalties.read': 'all', 'penalties.configure': 'all', 'payroll.manage': 'all' }),
+    'POST /auth/refresh': () => session({ 'employees.read': 'all', 'penalties.read': 'all', 'penalties.configure': 'all', 'payroll.manage': 'all' }),
     'GET /penalties': () => list([{ ...penalty, reason: 'Late 15', trigger: 'LATE', minutes: 20, occurrence: 2 }]), 'GET /penalty-types': () => list([type, half]), 'GET /branch-options': () => list([]),
     'GET /penalty-rules': () => list([rule]), 'POST /penalty-rules': () => ({ data: {} }), 'POST /penalty-rules/apply': () => ({ data: { created: 3, updated: 0, withdrawn: 1 } }),
     'GET /penalty-rules/r1/preview': () => ({ data: [{ employee: { id: 'e1', name: 'Ali', code: 'E1' }, date: '2026-01-05', minutes: 20, occurrence: 2, penaltyType: half, method: 'DAYS', value: 0.5 }] }),
   });
   render(<App />);
   expect(await screen.findByText('Late 15: Lateness (20 minutes), time no. 2')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ali' })).toHaveAttribute('href', '/employees/e1?tab=penalties');
   await userEvent.click(screen.getByRole('tab', { name: 'Penalty rules' }));
   expect(await screen.findByText('Half (0.50 days)')).toBeInTheDocument();
 

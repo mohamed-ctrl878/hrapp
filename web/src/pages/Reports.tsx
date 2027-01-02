@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { FilterBar } from '../components/CrudPage';
 import { REQUEST_STATUSES } from '../components/Decision';
+import { EmployeeLink } from '../components/EmployeeLink';
 import { EmailReports } from '../components/EmailReports';
 import type { FieldDef } from '../components/form';
 import { Tabs } from '../components/Tabs';
@@ -73,7 +74,7 @@ const ReportView = ({ name, fields, initial, onEmail }: { name: string; fields: 
             <div className="table-wrap">
               <table className="report-table">
                 <thead><tr>{data.columns.map((c) => <th key={c.key} className={isNumeric(c) ? 'num' : undefined}>{c.label}</th>)}</tr></thead>
-                <tbody>{data.rows.map((r, i) => <tr key={i}>{data.columns.map((c) => <td key={c.key} className={isNumeric(c) ? 'num' : undefined}>{show(r[c.key], c.type)}</td>)}</tr>)}</tbody>
+                <tbody>{data.rows.map((r, i) => <tr key={i}>{data.columns.map((c) => <td key={c.key} className={isNumeric(c) ? 'num' : undefined}>{c.key === 'name' && r.employeeId ? <EmployeeLink employee={{ id: String(r.employeeId), name: String(r.name) }} /> : show(r[c.key], c.type)}</td>)}</tr>)}</tbody>
                 {data.totals && <tfoot><tr>{data.columns.map((c, i) => <th key={c.key} className={isNumeric(c) ? 'num' : undefined}>{i === 0 ? t('reports.total') : c.key in data.totals! ? show(data.totals![c.key], c.type) : ''}</th>)}</tr></tfoot>}
               </table>
             </div>

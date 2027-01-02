@@ -7,6 +7,7 @@ import { type AttendanceDay, useAttendanceColumns } from './AttendanceTable';
 import { FilterBar } from './CrudPage';
 import { DataTable, ErrorNote } from './ui';
 
+export interface AttendanceSummary { totals: Totals; days: AttendanceDay[] }
 interface Totals { days: Record<string, number>; workedMinutes: number; lateMinutes: number; overtimeMinutes: number }
 
 export const Stat = ({ label, value, tone }: { label: string; value: string; tone?: string }) => (
@@ -19,7 +20,7 @@ export const EmployeeAttendance = ({ employeeId }: { employeeId: string }) => {
   const columns = useAttendanceColumns(false);
   const [range, setRange] = useState<Record<string, string>>({ from: `${today().slice(0, 7)}-01`, to: today() });
   const path = `/employees/${employeeId}/attendance?from=${range.from}&to=${range.to}`;
-  const { data, error, isLoading } = useQuery({ queryKey: [path], queryFn: () => api.get<{ totals: Totals; days: AttendanceDay[] }>(path), enabled: Boolean(range.from && range.to) });
+  const { data, error, isLoading } = useQuery({ queryKey: [path], queryFn: () => api.get<AttendanceSummary>(path), enabled: Boolean(range.from && range.to) });
   return (
     <>
       <div className="filters">

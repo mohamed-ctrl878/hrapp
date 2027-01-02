@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { formatMoney, formatMonth } from '../lib/format';
 import { localName, type Named } from '../lib/options';
+import { EmployeeLink } from './EmployeeLink';
 import { Button, DataTable, ErrorNote, Modal, useErrorText, useToast } from './ui';
 
 interface Line { kind: string; amount: number; quantity?: number; label?: string; labelEn?: string | null }
@@ -33,7 +34,7 @@ export const PayslipModal = ({ payslip: p, onClose }: { payslip: Payslip; onClos
   );
   return (
     <Modal wide title={`${t('payroll.payslip')} · ${formatMonth(p.run.month)}`} onClose={onClose}>
-      <p><strong>{localName(p.employee)}</strong> · {p.employee.code} · {localName(p.branch)}{p.employee.position && ` · ${localName(p.employee.position)}`}</p>
+      <p><strong><EmployeeLink employee={p.employee} /></strong> · {p.employee.code} · {localName(p.branch)}{p.employee.position && ` · ${localName(p.employee.position)}`}</p>
       <div className="payslip">
         {section(t('payroll.earnings'), p.lines.filter((l) => EARNINGS.includes(l.kind)), p.earnings)}
         {section(t('payroll.deductions'), p.lines.filter((l) => !EARNINGS.includes(l.kind)), p.deductions)}
@@ -49,7 +50,7 @@ export const usePayslipColumns = (withEmployee: boolean) => {
   const { t } = useTranslation();
   return [
     ...(withEmployee ? [
-      { key: 'employee', label: t('employees.employee'), render: (p: Payslip) => localName(p.employee) },
+      { key: 'employee', label: t('employees.employee'), render: (p: Payslip) => <EmployeeLink employee={p.employee} /> },
       { key: 'branch', label: t('org.branch'), render: (p: Payslip) => localName(p.branch) },
     ] : [{ key: 'month', label: t('payroll.month'), render: (p: Payslip) => formatMonth(p.run.month) }]),
     { key: 'earnings', label: t('payroll.earnings'), numeric: true, render: (p: Payslip) => formatMoney(p.earnings) },

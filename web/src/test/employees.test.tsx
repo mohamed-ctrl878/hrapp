@@ -50,7 +50,7 @@ it('gives an employee their own profile, without management actions', async () =
   expect(await screen.findByRole('heading', { name: 'Ahmed' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Employees' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'End service' })).toBeNull();
-  await userEvent.click(screen.getByRole('tab', { name: 'Documents' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Papers' }));
   expect(await screen.findByText('c.pdf')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Upload document' })).toBeNull();
   expect(await screen.findByRole('cell', { name: 'Contract' })).toBeInTheDocument();
@@ -86,6 +86,46 @@ it('shows who is missing which paper, and uploads it from the table', async () =
   const body = calls.find((c) => c.key === 'POST /employees/e1/documents')!.body as FormData;
   expect(body.get('typeId')).toBe('t2');
   expect((body.get('file') as File).name).toBe('c.pdf');
+});
+
+it('gathers an employee’s records in one profile', async () => {
+  window.history.pushState({}, '', '/employees/e1');
+  const day = { id: 'a', date: new Date().toLocaleDateString('en-CA'), status: 'LATE', checkIn: '2026-01-05T07:20:00Z', checkOut: null, employee: { ...employee, branch: { ...employee.branch, timezone: 'Africa/Cairo' } }, shift: null };
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'employees.read': 'all', 'employees.write': 'all', 'penalties.read': 'all', 'penalties.create': 'all', 'leaves.read': 'all', 'leaves.request': 'all', 'payroll.manage': 'all', 'payslips.read': 'all', 'audit.read': 'all' }),
+    'GET /employees/e1': () => ({ data: { ...employee, manager: { id: 'e9', name: 'Boss' } } }),
+    'GET /employees/e1/attendance': () => ({ data: { totals: { days: { ABSENT: 2 }, workedMinutes: 600, lateMinutes: 20, overtimeMinutes: 0 }, days: [day] } }),
+    'GET /schedules/plan/e1': () => ({ data: [{ date: '2026-01-09', type: 'OFF' }, { date: '2026-01-10', type: 'WORK', shift: { id: null, name: null, startTime: '08:00', endTime: '16:00' } }] }),
+    'GET /leave-balances/e1': () => ({ data: [{ leaveType: { id: 'l', name: 'Annual' }, year: 2026, entitled: 21, used: 4, remaining: 17 }] }),
+    'GET /penalties': () => list([]), 'POST /penalties': () => ({ data: {} }), 'GET /penalty-types': () => list([{ id: 'pt', name: 'Warning' }]),
+    'GET /leaves': () => list([]), 'GET /permissions': () => list([]), 'GET /audit-logs': () => list([]),
+  });
+  render(<App />);
+  expect(await screen.findByText('08:00–16:00')).toBeInTheDocument();
+  expect(screen.getByText('Friday')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Boss' })).toHaveAttribute('href', '/employees/e9');
+  expect(await screen.findByText('17')).toBeInTheDocument();
+  expect(screen.getByText('10:00')).toBeInTheDocument();
+  expect(screen.getByText('Late', { selector: '.badge' })).toBeInTheDocument();
+
+  // A new penalty is for this employee, without asking who.
+  await userEvent.click(screen.getByRole('tab', { name: 'Penalties' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Record penalty' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByLabelText(/^Employee/)).toBeNull();
+  await dialog.findByRole('option', { name: 'Warning' });
+  await userEvent.selectOptions(dialog.getByLabelText(/^Penalty type/), 'pt');
+  await userEvent.type(dialog.getByLabelText(/^Reason/), 'Test');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Saved');
+  expect(calls.find((c) => c.key === 'POST /penalties')!.body).toMatchObject({ employeeId: 'e1', penaltyTypeId: 'pt' });
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Leave & permissions' }));
+  await screen.findByRole('heading', { name: 'Permissions' });
+  await userEvent.click(screen.getByRole('tab', { name: 'Changes' }));
+  await waitFor(() => expect(calls.some((c) => c.key === 'GET /audit-logs')).toBe(true));
+  for (const key of ['GET /penalties', 'GET /leaves', 'GET /permissions']) expect(calls.filter((c) => c.key === key).every((c) => c.url.searchParams.get('employeeId') === 'e1')).toBe(true);
+  expect(calls.find((c) => c.key === 'GET /audit-logs')!.url.searchParams.get('entityId')).toBe('e1');
 });
 
 it('exempts one employee from a paper', async () => {
