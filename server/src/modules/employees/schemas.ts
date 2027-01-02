@@ -27,6 +27,6 @@ export const employeeFilters = z.object({
   departmentId: z.uuid().optional(),
   positionId: z.uuid().optional(),
   status: z.enum(EmployeeStatus).optional(),
-  search: z.string().trim().optional(),
+  search: z.string().trim().max(100).optional(),
 });
 export const employeeQuery = paginationSchema.extend({ ...employeeFilters.shape, papers: z.enum(['complete', 'missing']).optional() });

@@ -97,6 +97,17 @@ describe('headcount', () => {
   });
 });
 
+describe('search', () => {
+  it('finds people however the name is written, and by any of their numbers', async () => {
+    const e = await createEmployee({ name: 'أحمد فؤاد حمزة المنشاوى', nameEn: 'Ahmed Hamza', phone: '01012345678', deviceUserId: '90817' });
+    const found = async (search: string, user = hr) => (await as(user).get(`/employees?search=${encodeURIComponent(search)}&pageSize=100`).expect(200)).body.data.map((x: { id: string }) => x.id).includes(e.id);
+    for (const text of ['احمد', 'حمزه', 'المنشاوي', 'حمزة أحمد', 'أَحمد', 'احمــد', 'hamza', e.code, '٠١٠١٢٣', '90817', ' احمد   المنشاوي ']) expect([text, await found(text)]).toEqual([text, true]);
+    for (const text of ['احمد سمير', 'ـ', '%', '_', "'", '\\\\', '9081']) expect([text, await found(text)]).toEqual([text, false]);
+    expect(await found('احمد', manager)).toBe(false); // another branch
+    await as(hr).get(`/employees?search=${'x'.repeat(101)}`).expect(400);
+  });
+});
+
 describe('documents', () => {
   let types: DocumentType[];
   beforeAll(async () => {

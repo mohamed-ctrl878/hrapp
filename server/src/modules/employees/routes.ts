@@ -13,6 +13,7 @@ import { attachUnmatched } from '../devices/service.js';
 import { papersInclude, papersWhere, withPapers } from './papers.js';
 import { dropPhotoOfOldNumber, photoName, resetPhoto, setManualPhoto } from './photos.js';
 import { employeeQuery, employeeSchema } from './schemas.js';
+import { searchEmployees } from './search.js';
 import { checkLinks, createEmployee, employeeInclude, headcount } from './service.js';
 
 export const employeeRoutes = () => {
@@ -24,9 +25,7 @@ export const employeeRoutes = () => {
       AND: [
         employeeScope(req),
         { branchId: q.branchId, departmentId: q.departmentId, positionId: q.positionId, status: q.status ?? { not: 'TERMINATED' } },
-        q.search
-          ? { OR: (['name', 'nameEn', 'code', 'nationalId', 'phone'] as const).map((f) => ({ [f]: { contains: q.search, mode: 'insensitive' } })) }
-          : {},
+        q.search ? { id: { in: await searchEmployees(q.search) } } : {},
         await papersWhere(q.papers),
       ],
     };
