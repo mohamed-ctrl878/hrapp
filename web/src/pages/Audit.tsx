@@ -6,13 +6,14 @@ import { formatDateTime } from '../lib/format';
 
 interface Entry { id: string; createdAt: string; userName: string; action: string; entity: string; before: object | null; after: object | null; redacted?: boolean }
 
-export default function Audit() {
+/** The change log: all of it, or the changes to one record. */
+export const AuditLog = ({ entityId }: { entityId?: string }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState<Entry | null>(null);
   return (
     <>
-      <CrudPage<Entry> title={t('audit.title')} path="/audit-logs"
-        filters={[{ name: 'entity', label: t('audit.entity') }, { name: 'from', label: t('common.from'), type: 'date' }, { name: 'to', label: t('common.to'), type: 'date' }]}
+      <CrudPage<Entry> embedded={Boolean(entityId)} initialFilters={entityId ? { entityId } : undefined} title={t(entityId ? 'profile.changes' : 'audit.title')} path="/audit-logs"
+        filters={[...(entityId ? [] : [{ name: 'entity', label: t('audit.entity') }]), { name: 'from', label: t('common.from'), type: 'date' }, { name: 'to', label: t('common.to'), type: 'date' }]}
         columns={[
           { key: 'createdAt', label: t('audit.when'), render: (r) => formatDateTime(r.createdAt) },
           { key: 'userName', label: t('audit.who') },
@@ -30,4 +31,8 @@ export default function Audit() {
       )}
     </>
   );
+};
+
+export default function Audit() {
+  return <AuditLog />;
 }

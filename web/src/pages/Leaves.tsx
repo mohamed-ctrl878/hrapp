@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { CrudPage } from '../components/CrudPage';
 import { DecisionButtons, REQUEST_STATUSES, RequestStatus } from '../components/Decision';
-import type { FieldDef } from '../components/form';
+import { EmployeeLink } from '../components/EmployeeLink';
+import type { FieldDef, Values } from '../components/form';
 import { Tabs } from '../components/Tabs';
 import { Badge, PageHeader } from '../components/ui';
 import { formatDate, formatNumber, today } from '../lib/format';
@@ -13,25 +14,30 @@ interface Leave extends Request { leaveType: Named; startDate: string; endDate: 
 interface Permission extends Request { date: string; fromTime: string; toTime: string }
 interface LeaveType extends Named { annualDays: number | null; isPaid: boolean; isActive: boolean }
 
-const useShared = () => {
+/** With an employee, a list shows that person's requests only. */
+interface ListProps { employeeId?: string }
+
+const useShared = (employeeId?: string) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const staff = user!.permissions['leaves.read'] !== 'self';
   const forOthers = user!.permissions['leaves.request'] === 'all';
-  const employee: FieldDef[] = forOthers ? [{ name: 'employeeId', label: t('employees.employee'), type: 'select', required: true, source: employeeSource, wide: true }] : [];
+  const employee: FieldDef[] = forOthers && !employeeId ? [{ name: 'employeeId', label: t('employees.employee'), type: 'select', required: true, source: employeeSource, wide: true }] : [];
   const filters: FieldDef[] = [
     { name: 'status', label: t('common.status'), type: 'select', options: enumOptions('requestStatus', REQUEST_STATUSES) },
-    ...(staff ? [{ name: 'branchId', label: t('org.branch'), type: 'select' as const, source: branchSource }] : []),
+    ...(staff && !employeeId ? [{ name: 'branchId', label: t('org.branch'), type: 'select' as const, source: branchSource }] : []),
   ];
-  const who = staff ? [{ key: 'employee', label: t('employees.employee'), render: (r: Request) => localName(r.employee) }, { key: 'branch', label: t('org.branch'), render: (r: Request) => localName(r.employee.branch) }] : [];
-  return { employee, filters, who, canRequest: Boolean(user!.permissions['leaves.request'] && (forOthers || user!.employeeId)) };
+  const who = staff && !employeeId ? [{ key: 'employee', label: t('employees.employee'), render: (r: Request) => <EmployeeLink employee={r.employee} tab="leave" /> }, { key: 'branch', label: t('org.branch'), render: (r: Request) => localName(r.employee.branch) }] : [];
+  const canRequest = Boolean(user!.permissions['leaves.request'] && (forOthers || (user!.employeeId && (!employeeId || employeeId === user!.employeeId))));
+  const list = employeeId ? { initialFilters: { employeeId }, toBody: (v: Values) => ({ ...v, employeeId }) } : {};
+  return { employee, filters, who, canRequest, list };
 };
 
-const LeaveList = () => {
+export const LeaveList = ({ employeeId }: ListProps) => {
   const { t } = useTranslation();
-  const { employee, filters, who, canRequest } = useShared();
+  const { employee, filters, who, canRequest, list } = useShared(employeeId);
   return (
-    <CrudPage<Leave> embedded title={t('leaves.leaves')} path="/leaves" canWrite={canRequest} canEdit={false} addLabel={t('leaves.request')} filters={filters}
+    <CrudPage<Leave> embedded {...list} title={t('leaves.leaves')} path="/leaves" canWrite={canRequest} canEdit={false} addLabel={t('leaves.request')} filters={filters}
       columns={[
         ...who,
         { key: 'leaveType', label: t('leaves.type'), render: (l) => localName(l.leaveType) },
@@ -52,11 +58,11 @@ const LeaveList = () => {
   );
 };
 
-const PermissionList = () => {
+export const PermissionList = ({ employeeId }: ListProps) => {
   const { t } = useTranslation();
-  const { employee, filters, who, canRequest } = useShared();
+  const { employee, filters, who, canRequest, list } = useShared(employeeId);
   return (
-    <CrudPage<Permission> embedded title={t('leaves.permissions')} path="/permissions" canWrite={canRequest} canEdit={false} addLabel={t('leaves.requestPermission')} filters={filters} defaults={{ date: today() }}
+    <CrudPage<Permission> embedded {...list} title={t('leaves.permissions')} path="/permissions" canWrite={canRequest} canEdit={false} addLabel={t('leaves.requestPermission')} filters={filters} defaults={{ date: today() }}
       columns={[
         ...who,
         { key: 'date', label: t('common.date'), render: (p) => formatDate(p.date) },

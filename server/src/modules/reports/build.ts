@@ -25,7 +25,8 @@ const identity = (lang: Lang) => {
   const columns: ReportColumn[] = [
     { key: 'code', label: t.code, type: 'text', width: 9 }, { key: 'name', label: t.name, type: 'text', width: 18 }, { key: 'branch', label: t.branch, type: 'text', width: 12 }, { key: 'department', label: t.department, type: 'text', width: 12 },
   ];
-  return { columns, cells: (e: Person): Record<string, Cell> => ({ code: e.code, name: n(e), branch: n(e.branch), department: n(e.department) }) };
+  // The id has no column: the screen uses it to link to the employee.
+  return { columns, cells: (e: Person): Record<string, Cell> => ({ employeeId: e.id, code: e.code, name: n(e), branch: n(e.branch), department: n(e.department) }) };
 };
 
 const attendanceWhere = (f: Filters): Prisma.AttendanceDayWhereInput => ({ date: { gte: f.from, lte: f.to }, employee: f.employee });

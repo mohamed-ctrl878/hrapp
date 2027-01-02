@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Documents } from '../components/Documents';
 import { EmployeeAttendance } from '../components/EmployeeAttendance';
+import { EmployeeOverview } from '../components/EmployeeOverview';
 import { EntityForm } from '../components/form';
 import { LeaveBalances } from '../components/LeaveBalances';
 import { EmployeePayslips } from '../components/Payslips';
@@ -13,35 +15,36 @@ import { SchedulePlan } from '../components/SchedulePlan';
 import { type TabDef, Tabs } from '../components/Tabs';
 import { Badge, Button, ErrorNote, Modal, PageHeader, useToast } from '../components/ui';
 import { api } from '../lib/api';
-import { formatDate, today } from '../lib/format';
+import { today } from '../lib/format';
 import { localName } from '../lib/options';
-import { type Employee, STATUS_TONE } from './Employees';
-
-const Details = ({ e }: { e: Employee }) => {
-  const { t } = useTranslation();
-  const rows: [string, string][] = [
-    [t('employees.nationalId'), e.nationalId], [t('employees.hireDate'), formatDate(e.hireDate)],
-    [t('org.branch'), localName(e.branch)], [t('org.department'), localName(e.department)],
-    [t('org.position'), localName(e.position)], [t('org.grade'), localName(e.grade)],
-    [t('employees.manager'), localName(e.manager)], [t('employees.deviceUserId'), e.deviceUserId ?? '—'],
-    [t('employees.phone'), e.phone ?? '—'], [t('auth.email'), e.email ?? '—'], [t('employees.address'), e.address ?? '—'],
-    ...(e.terminationDate ? [[t('employees.endDate'), formatDate(e.terminationDate)] as [string, string]] : []),
-  ];
-  return <dl className="card pad details">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd><bdi>{v}</bdi></dd></div>)}</dl>;
-};
+import { AuditLog } from './Audit';
+import { type Employee, STATUS_TONE, useEmployeeFields } from './Employees';
+import { LeaveList, PermissionList } from './Leaves';
+import { Advances, PenaltyList } from './Penalties';
 
 /** Tabs that other features add to the employee profile. */
 export const useProfileTabs = (e: Employee): TabDef[] => {
   const { t } = useTranslation();
   const { can } = useAuth();
   return [
-    { id: 'details', label: t('employees.details'), content: () => <Details e={e} /> },
+    { id: 'overview', label: t('profile.overview'), content: () => <EmployeeOverview e={e} /> },
     { id: 'attendance', label: t('attendance.title'), content: () => <EmployeeAttendance employeeId={e.id} /> },
-    { id: 'leave', label: t('leaves.balance'), content: () => <LeaveBalances employeeId={e.id} /> },
+    { id: 'documents', label: t('papers.state'), content: () => <Documents employeeId={e.id} papers={e.papers} /> },
+    ...(can('penalties.read') ? [{ id: 'penalties', label: t('penalties.penalties'), content: () => <PenaltyList employeeId={e.id} /> }] : []),
+    {
+      id: 'leave', label: t('leaves.title'), content: () => (
+        <>
+          <div className="section-head"><h2>{t('leaves.balance')}</h2></div>
+          <LeaveBalances employeeId={e.id} />
+          <div className="spaced"><LeaveList employeeId={e.id} /></div>
+          <div className="spaced"><PermissionList employeeId={e.id} /></div>
+        </>
+      ),
+    },
     { id: 'schedule', label: t('shifts.schedule'), content: () => <SchedulePlan employeeId={e.id} /> },
-    ...(can('payroll.manage') ? [{ id: 'salary', label: t('payroll.salary'), content: () => <SalaryTab employeeId={e.id} /> }] : []),
+    ...(can('payroll.manage') ? [{ id: 'salary', label: t('payroll.salary'), content: () => <SalaryTab employeeId={e.id} /> }, { id: 'advances', label: t('penalties.advances'), content: () => <Advances employeeId={e.id} /> }] : []),
     ...(can('payslips.read') ? [{ id: 'payslips', label: t('payroll.payslips'), content: () => <EmployeePayslips employeeId={e.id} /> }] : []),
-    { id: 'documents', label: t('employees.documents'), content: () => <Documents employeeId={e.id} papers={e.papers} /> },
+    ...(can('audit.read') ? [{ id: 'changes', label: t('profile.changes'), content: () => <AuditLog entityId={e.id} /> }] : []),
   ];
 };
 
@@ -51,15 +54,29 @@ const Profile = ({ e }: { e: Employee }) => {
   const client = useQueryClient();
   const toast = useToast();
   const tabs = useProfileTabs(e);
+  const fields = useEmployeeFields();
+  const [editing, setEditing] = useState(false);
   const [ending, setEnding] = useState(false);
   return (
     <>
       <PageHeader title={localName(e)}>
         <Badge tone={STATUS_TONE[e.status]}>{t(`enums.employeeStatus.${e.status}`)}</Badge>
         <Badge>{e.code}</Badge>
+        {can('employees.write') && e.status !== 'TERMINATED' && <Button onClick={() => setEditing(true)}><Pencil size={16} />{t('common.edit')}</Button>}
         {can('employees.write') && e.status !== 'TERMINATED' && <Button onClick={() => setEnding(true)}>{t('employees.terminate')}</Button>}
       </PageHeader>
       <Tabs label={localName(e)} tabs={tabs} />
+      {editing && (
+        <Modal title={t('common.edit')} onClose={() => setEditing(false)}>
+          <EntityForm initial={{ ...e }} fields={fields} onCancel={() => setEditing(false)}
+            onSubmit={async (v) => {
+              await api.put(`/employees/${e.id}`, v);
+              setEditing(false);
+              toast(t('common.saved'));
+              await client.invalidateQueries();
+            }} />
+        </Modal>
+      )}
       {ending && (
         <Modal title={t('employees.terminate')} onClose={() => setEnding(false)}>
           <p>{t('employees.terminateBody')}</p>
@@ -88,7 +105,7 @@ export default function EmployeeProfile() {
     <>
       {id && <p className="back"><Link to="/employees">{t('employees.back')}</Link></p>}
       {error && <ErrorNote error={error} />}
-      {data && <Profile e={data} />}
+      {data && <Profile key={data.id} e={data} />}
     </>
   );
 }

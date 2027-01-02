@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { CrudPage } from '../components/CrudPage';
+import { EmployeeLink } from '../components/EmployeeLink';
 import { EntityForm } from '../components/form';
 import { Tabs } from '../components/Tabs';
 import { Button, Modal, PageHeader, useToast } from '../components/ui';
@@ -101,7 +102,7 @@ const Assignments = () => {
       <CrudPage<Assignment> embedded title={t('shifts.assignments')} path="/schedules" canDelete={canWrite} nameOf={(a) => localName(a.employee ?? a.department)}
         headerActions={canWrite && <Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} />{t('shifts.assign')}</Button>}
         columns={[
-          { key: 'target', label: t('shifts.target'), render: (a) => (a.employee ? `${localName(a.employee)} · ${a.employee.code}` : `${localName(a.department)} (${localName(a.department?.branch)})`) },
+          { key: 'target', label: t('shifts.target'), render: (a) => (a.employee ? <><EmployeeLink employee={a.employee} tab="schedule" /> · {a.employee.code}</> : `${localName(a.department)} (${localName(a.department?.branch)})`) },
           { key: 'steps', label: t('shifts.pattern'), render: (a) => a.steps.map((s) => `${s.shift ? localName(s.shift) : t('shifts.rest')}${a.steps.length > 1 ? ` × ${formatNumber(s.days)}` : ''}`).join(' ← ') },
           { key: 'offDays', label: t('org.offDays'), render: (a) => a.offDays.map((d) => t(`enums.weekday.${d}`)).join('، ') || '—' },
           { key: 'startDate', label: t('shifts.fromDate'), render: (a) => formatDate(a.startDate) },

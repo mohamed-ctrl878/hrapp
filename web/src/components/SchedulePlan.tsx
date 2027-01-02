@@ -5,7 +5,7 @@ import { formatDate } from '../lib/format';
 import { localName, type Named } from '../lib/options';
 import { Badge, DataTable, ErrorNote } from './ui';
 
-interface PlanRow { date: string; type: 'WORK' | 'OFF' | 'HOLIDAY'; shift?: Omit<Named, 'name'> & { name: string | null; startTime: string; endTime: string }; holiday?: Named }
+export interface PlanRow { date: string; type: 'WORK' | 'OFF' | 'HOLIDAY'; shift?: Omit<Named, 'name'> & { name: string | null; startTime: string; endTime: string }; holiday?: Named }
 
 /** The next two weeks of one employee's schedule. */
 export const SchedulePlan = ({ employeeId }: { employeeId: string }) => {

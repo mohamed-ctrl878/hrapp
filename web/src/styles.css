@@ -136,3 +136,6 @@ main a { color: var(--brand); font-weight: 600; text-underline-offset: 3px; }
 .select-search { margin-bottom: 4px; }
 .intro { margin-bottom: 14px; }
 .plain-list { margin: 0; padding-inline-start: 1.25rem; }
+.stack { display: grid; gap: 16px; } .stack h2 { margin-bottom: 14px; }
+.stats > .stat-link { color: inherit; font-weight: inherit; text-decoration: none; } .stat-link .stat { height: 100%; } .stat-link:hover .stat { border-color: var(--brand); }
+.page-header .badge { align-self: center; }

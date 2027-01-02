@@ -82,10 +82,10 @@ export const Documents = ({ employeeId, papers }: { employeeId: string; papers: 
               </>
             )) : undefined} />
       </div>
-      <div className="section-head spaced">
+      <div className="spaced"><div className="section-head">
         <h2>{t('papers.files')}</h2>
         {canWrite && <Button variant="primary" onClick={() => setAdding({})}><Upload size={16} />{t('employees.upload')}</Button>}
-      </div>
+      </div></div>
       <div className="card">
         {error ? <ErrorNote error={error} /> : (
           <DataTable rows={data} loading={isLoading} rowKey={(d) => d.id}

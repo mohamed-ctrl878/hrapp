@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatMinutes, formatTime } from '../lib/format';
 import { localName, type Named } from '../lib/options';
+import { EmployeeLink } from './EmployeeLink';
 import { Badge, type Column, type Tone } from './ui';
 
 export interface AttendanceDay {
@@ -16,7 +17,7 @@ export const useAttendanceColumns = (withEmployee: boolean): Column<AttendanceDa
   return [
     { key: 'date', label: t('common.date'), render: (d) => formatDate(d.date) },
     ...(withEmployee ? [
-      { key: 'employee', label: t('employees.employee'), render: (d: AttendanceDay) => localName(d.employee) },
+      { key: 'employee', label: t('employees.employee'), render: (d: AttendanceDay) => <EmployeeLink employee={d.employee} tab="attendance" /> },
       { key: 'branch', label: t('org.branch'), render: (d: AttendanceDay) => localName(d.employee.branch) },
     ] : []),
     { key: 'status', label: t('common.status'), render: (d) => <Badge tone={ATTENDANCE_TONE[d.status]}>{t(`enums.attendanceStatus.${d.status}`)}</Badge> },

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+- The employee profile opens with an overview (today, working hours, branch, this month's attendance, papers, leave left), and gathers penalties, leave, permissions, advances, pay, and the change log in tabs.
+- Employee names lead to the profile from attendance, leave, penalties, advances, shifts, payroll, and reports.
+
 ## 1.6.0
 - Employee papers: a table of who has handed in what and who is missing something, with a filter.
 - HR chooses the document types and which are required of everyone. One employee can be exempted from a paper.

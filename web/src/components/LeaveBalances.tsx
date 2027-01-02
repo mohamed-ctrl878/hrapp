@@ -9,7 +9,7 @@ import { localName, type Named } from '../lib/options';
 import { EntityForm } from './form';
 import { Button, DataTable, ErrorNote, Modal } from './ui';
 
-interface Balance { leaveType: Named; year: number; entitled: number | null; used: number; remaining: number | null }
+export interface Balance { leaveType: Named; year: number; entitled: number | null; used: number; remaining: number | null }
 
 export const LeaveBalances = ({ employeeId }: { employeeId: string }) => {
   const { t } = useTranslation();

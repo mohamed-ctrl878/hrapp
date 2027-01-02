@@ -54,7 +54,7 @@ describe('attendance reports', () => {
 
   it('rank lateness, leaving punctual people out', async () => {
     const r = await rows(hr, `/reports/lateness?${RANGE}`);
-    expect(r.rows).toEqual([expect.objectContaining({ name: 'علي حسن', lateDays: 1, late: 30, longest: 30 })]);
+    expect(r.rows).toEqual([expect.objectContaining({ employeeId: expect.any(String), name: 'علي حسن', lateDays: 1, late: 30, longest: 30 })]);
   });
 
   it('refuse a period that is missing, reversed, or too long', async () => {
