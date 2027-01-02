@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.1
+A fingerprint device with an empty memory shows as connected, not offline.
+
 ## 1.5.0
 Reports can be emailed: choose the reports, the filters, Excel or PDF, and up to ten addresses. Needs a mail server in the configuration.
 

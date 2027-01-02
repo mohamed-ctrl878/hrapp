@@ -48,6 +48,17 @@ describe('reading through the real library', { timeout: 30_000 }, () => {
     expect(records).toEqual(punches.map((p) => ({ deviceUserId: p.user, timestamp: p.time })));
   });
 
+  it('takes a device that was wiped as empty, not as broken', async () => {
+    const { fake, port } = await device([]);
+    const read = () => new ZkAdapter(1000).readAll({ id: randomUUID(), ip: '127.0.0.1', port });
+    expect(await read()).toEqual([]);
+    fake.punches.push({ user: '7', time: '2026-01-31T08:59:59' });
+    expect(await read()).toHaveLength(1);
+    // A model that does not tell is read as before.
+    fake.countsRecords = false;
+    expect(await read()).toHaveLength(1);
+  });
+
   it('reports a device that refuses the connection', async () => {
     const { fake, port } = await device([]);
     await fake.stop();

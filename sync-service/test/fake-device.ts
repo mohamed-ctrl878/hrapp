@@ -1,7 +1,7 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import type { AddressInfo } from 'node:net';
 
-const CMD = { CONNECT: 1000, EXIT: 1001, TIME: 201, PREPARE: 1500, DATA: 1501, FREE: 1502, REQUEST: 1503, READY: 1504, OK: 2000 };
+const CMD = { CONNECT: 1000, EXIT: 1001, TIME: 201, SIZES: 50, PREPARE: 1500, DATA: 1501, FREE: 1502, REQUEST: 1503, READY: 1504, OK: 2000, NOTHING: 4989 };
 const SESSION = 0x1234;
 
 export interface Punch { user: string; time: string }
@@ -33,6 +33,8 @@ export class FakeDevice {
   silent = false;
   /** What the device's own clock shows. A device without one answers with no time. */
   clock?: string;
+  /** Whether it tells how many records it holds. */
+  countsRecords = true;
   reads = 0;
   private server: Server;
   private sockets = new Set<Socket>();
@@ -64,8 +66,16 @@ export class FakeDevice {
       time.writeUInt32LE(encodeTime(this.clock));
       return void socket.write(frame(CMD.OK, time));
     }
+    if (command === CMD.SIZES) {
+      if (!this.countsRecords) return void socket.write(frame(CMD.OK));
+      const sizes = Buffer.alloc(92);
+      sizes.writeUInt32LE(this.punches.length, 32);
+      sizes.writeUInt32LE(50_000, 64);
+      return void socket.write(frame(CMD.OK, sizes));
+    }
     if (command === CMD.REQUEST) {
       if (this.silent) return;
+      if (!this.punches.length) return void socket.write(frame(CMD.NOTHING));
       this.reads += 1;
       if (all.length < 1000) return void socket.write(frame(CMD.DATA, all));
       const info = Buffer.alloc(9);
