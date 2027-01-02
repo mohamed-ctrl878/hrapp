@@ -49,6 +49,18 @@ describe('Syncer', () => {
     expect(sent.find((b) => b.punches)!.clock).toBeUndefined(); // a queued batch may be sent hours later
   });
 
+  it('sends the photos the API asks for, and sets aside one that fails', async () => {
+    const queue = new DiskQueue<PunchBatch>(dir);
+    await queue.init();
+    const readPhotos = vi.fn(async (_d: unknown, users: string[], onPhoto: (u: string, p: Buffer | null) => Promise<void>) => { for (const u of users) await onPhoto(u, u === '9' ? null : Buffer.from(u)); });
+    const sendPhoto = vi.fn(async (_d: string, u: string, _p: Buffer | null) => { if (u === '2') throw new ApiFailure('no', true); });
+    const send = async (b: PunchBatch) => ({ ...ok, photosWanted: b.punches ? [] : ['1', '2', '9'] });
+    const syncer = new Syncer({ adapter: { readAll, readPhotos }, send, sendPhoto, queue, dataDir: dir, log });
+    await syncer.poll(device);
+    await syncer.poll(device);
+    expect(sendPhoto.mock.calls.map(([, u, p]) => [u, p?.toString()])).toEqual([['1', '1'], ['2', '2'], ['1', '1'], ['9', undefined]]);
+  });
+
   it('loses nothing while the API is down, even across a restart', async () => {
     respond = () => { throw new ApiFailure('down', false); };
     await (await create()).syncer.poll(device);

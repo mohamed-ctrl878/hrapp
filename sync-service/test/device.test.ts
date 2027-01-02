@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ZkAdapter } from '../src/adapter.js';
+import { defaultKeyAnswer } from '../src/photos.js';
 import { FakeDevice } from './fake-device.js';
 
 const cleanups: (() => unknown)[] = [];
@@ -57,6 +58,24 @@ describe('reading through the real library', { timeout: 30_000 }, () => {
     // A model that does not tell is read as before.
     fake.countsRecords = false;
     expect(await read()).toHaveLength(1);
+  });
+
+  it('reads user photos that arrive in several messages, and says who has none', async () => {
+    const { fake, port } = await device([]);
+    const photo = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(9001, 7)]);
+    fake.photos.set('1', photo).set('3', Buffer.from([0xff, 0xd8, 0xff]));
+    const got: [string, Buffer | null][] = [];
+    const read = () => new ZkAdapter(1000).readPhotos({ id: randomUUID(), ip: '127.0.0.1', port }, ['1', '2', '3'], async (user, p) => void got.push([user, p]));
+    await read();
+    expect(got).toEqual([['1', photo], ['2', null], ['3', fake.photos.get('3')]]);
+    // What a device with the default Comm Key accepted for session 0x1234.
+    fake.keyAnswer = defaultKeyAnswer(0x1234).toString('hex');
+    await read();
+    expect(got).toHaveLength(6);
+    fake.keyAnswer = '00';
+    await expect(read()).rejects.toThrow('Comm Key');
+    await fake.stop();
+    await expect(read()).rejects.toThrow();
   });
 
   it('reports a device that refuses the connection', async () => {

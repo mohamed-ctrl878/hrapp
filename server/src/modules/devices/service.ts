@@ -5,6 +5,7 @@ import { config } from '../../config.js';
 import { conflict, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { recomputePunches } from '../attendance/service.js';
+import { photosWanted } from '../employees/photos.js';
 import { notify, usersWithRole } from '../notifications/service.js';
 import { getSettings } from '../settings/service.js';
 
@@ -95,6 +96,8 @@ export const receivePunches = async (batch: PunchBatch) => {
     unmatched: counted.filter((p) => !p.employeeId).length,
     rejected: inserted.length - counted.length,
     syncRequested: !batch.fullSyncDone && device.syncRequestedAt !== null,
+    // Asked for on the report that ends a poll, not on every batch.
+    photosWanted: batch.reachable && !batch.punches.length ? await photosWanted(device) : [],
   };
 };
 

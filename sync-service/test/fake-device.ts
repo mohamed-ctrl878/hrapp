@@ -1,7 +1,7 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import type { AddressInfo } from 'node:net';
 
-const CMD = { CONNECT: 1000, EXIT: 1001, TIME: 201, SIZES: 50, PREPARE: 1500, DATA: 1501, FREE: 1502, REQUEST: 1503, READY: 1504, OK: 2000, NOTHING: 4989 };
+const CMD = { CONNECT: 1000, EXIT: 1001, TIME: 201, SIZES: 50, PREPARE: 1500, DATA: 1501, FREE: 1502, REQUEST: 1503, READY: 1504, OK: 2000, NOTHING: 4989, AUTH: 1102, USER_PHOTO: 10010, NO_PHOTO: 4985, UNAUTHORIZED: 2005 };
 const SESSION = 0x1234;
 
 export interface Punch { user: string; time: string }
@@ -17,7 +17,7 @@ const record = (p: Punch, i: number) => {
   b.writeUInt32LE(encodeTime(p.time), 27);
   return b;
 };
-const frame = (command: number, data = Buffer.alloc(0)) => {
+const frame = (command: number, data: Buffer = Buffer.alloc(0)) => {
   const b = Buffer.alloc(16 + data.length);
   Buffer.from([0x50, 0x50, 0x82, 0x7d]).copy(b);
   b.writeUInt32LE(8 + data.length, 4);
@@ -36,6 +36,10 @@ export class FakeDevice {
   /** Whether it tells how many records it holds. */
   countsRecords = true;
   reads = 0;
+  /** User photos by number. */
+  photos = new Map<string, Buffer>();
+  /** Asks for a Comm Key, and accepts only the answer to this one. */
+  keyAnswer?: string;
   private server: Server;
   private sockets = new Set<Socket>();
 
@@ -61,6 +65,16 @@ export class FakeDevice {
     const size = Buffer.alloc(4);
     size.writeUInt32LE(body.length);
     const all = Buffer.concat([size, body]);
+    if (command === CMD.CONNECT && this.keyAnswer) return void socket.write(frame(CMD.UNAUTHORIZED));
+    if (command === CMD.AUTH) return void socket.write(frame(data.toString('hex') === this.keyAnswer ? CMD.OK : CMD.UNAUTHORIZED));
+    if (command === CMD.USER_PHOTO) {
+      const photo = this.photos.get(data.toString('latin1').replace(/\.jpg\0$/, ''));
+      if (!photo) return void socket.write(frame(CMD.NO_PHOTO));
+      const length = Buffer.alloc(8);
+      length.writeUInt32LE(photo.length);
+      const half = Math.ceil(photo.length / 2);
+      return void socket.write(Buffer.concat([frame(CMD.PREPARE, length), frame(CMD.DATA, photo.subarray(0, half)), frame(CMD.DATA, photo.subarray(half)), frame(CMD.OK)]));
+    }
     if (command === CMD.TIME && this.clock) {
       const time = Buffer.alloc(4);
       time.writeUInt32LE(encodeTime(this.clock));

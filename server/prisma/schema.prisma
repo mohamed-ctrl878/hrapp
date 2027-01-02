@@ -180,6 +180,8 @@ model Employee {
   reports     Employee[]           @relation("Manager")
   documents   EmployeeDocument[]
   exemptions  DocumentExemption[]
+  photo       EmployeePhoto?
+  photoChecks DevicePhotoCheck[]
   schedules   ScheduleAssignment[]
   punches     AttendancePunch[]
   days        AttendanceDay[]
@@ -210,6 +212,38 @@ model DocumentType {
 
   documents  EmployeeDocument[]
   exemptions DocumentExemption[]
+}
+
+/// The profile picture: the user photo on the fingerprint device, or one that HR chose.
+model EmployeePhoto {
+  employeeId String   @id @db.Uuid
+  /// Random name inside the upload directory. Null when HR removed the picture.
+  storedName String?  @unique
+  mimeType   String?
+  hash       String?
+  /// The device it came from.
+  deviceId   String?  @db.Uuid
+  /// Chosen or removed by HR, so the device does not replace it.
+  isManual   Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  device   Device?  @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([deviceId])
+}
+
+/// When a device was last asked for an employee's photo.
+model DevicePhotoCheck {
+  employeeId String   @db.Uuid
+  deviceId   String   @db.Uuid
+  checkedAt  DateTime
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  device   Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, deviceId])
+  @@index([deviceId])
 }
 
 /// A required paper that does not apply to this employee, such as a military certificate.
@@ -362,8 +396,10 @@ model Device {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  branch  Branch            @relation(fields: [branchId], references: [id])
-  punches AttendancePunch[]
+  branch      Branch             @relation(fields: [branchId], references: [id])
+  punches     AttendancePunch[]
+  photos      EmployeePhoto[]
+  photoChecks DevicePhotoCheck[]
 
   @@unique([ip, port])
 }

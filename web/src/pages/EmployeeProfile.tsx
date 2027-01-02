@@ -10,6 +10,7 @@ import { EmployeeOverview } from '../components/EmployeeOverview';
 import { EntityForm } from '../components/form';
 import { LeaveBalances } from '../components/LeaveBalances';
 import { EmployeePayslips } from '../components/Payslips';
+import { ProfilePhoto } from '../components/Photo';
 import { SalaryTab } from '../components/SalaryTab';
 import { SchedulePlan } from '../components/SchedulePlan';
 import { type TabDef, Tabs } from '../components/Tabs';
@@ -59,7 +60,7 @@ const Profile = ({ e }: { e: Employee }) => {
   const [ending, setEnding] = useState(false);
   return (
     <>
-      <PageHeader title={localName(e)}>
+      <PageHeader title={localName(e)} icon={<ProfilePhoto employee={e} />}>
         <Badge tone={STATUS_TONE[e.status]}>{t(`enums.employeeStatus.${e.status}`)}</Badge>
         <Badge>{e.code}</Badge>
         {can('employees.write') && e.status !== 'TERMINATED' && <Button onClick={() => setEditing(true)}><Pencil size={16} />{t('common.edit')}</Button>}

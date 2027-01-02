@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+- The user photo on the fingerprint device becomes the employee's profile picture, matched by device number, and follows changes made on the device. HR can upload another, remove it, or go back to the device's. A setting turns this off.
+- Pictures show on the profile and in the employee table.
+
 ## 1.7.0
 - The employee profile opens with an overview (today, working hours, branch, this month's attendance, papers, leave left), and gathers penalties, leave, permissions, advances, pay, and the change log in tabs.
 - Employee names lead to the profile from attendance, leave, penalties, advances, shifts, payroll, and reports.
