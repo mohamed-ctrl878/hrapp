@@ -49,6 +49,7 @@ it('gives an employee their own profile, without management actions', async () =
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Ahmed' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Employees' })).toBeNull();
+  expect(screen.queryByRole('combobox', { name: /^Find an employee/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'End service' })).toBeNull();
   await userEvent.click(screen.getByRole('tab', { name: 'Papers' }));
   expect(await screen.findByText('c.pdf')).toBeInTheDocument();
@@ -162,4 +163,31 @@ it('lets HR choose the profile picture, or go back to the one on the device', as
   const after = await open();
   await after.findByText(/comes from the fingerprint device/);
   expect(after.queryByRole('button', { name: /^Use the/ })).toBeNull();
+});
+
+it('finds an employee from the header, by keyboard or mouse', async () => {
+  window.history.pushState({}, '', '/account');
+  const mona = { ...employee, id: 'e2', code: 'EMP-0002', nameEn: 'Mona' };
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'employees.read': 'all' }),
+    'GET /employees': (_b, url) => (url.searchParams.get('search') === 'zzz' ? list([]) : { ...list([employee, mona]), meta: { total: 9, page: 1, pageSize: 8, pages: 2 } }),
+    'GET /employees/e1': () => ({ data: employee }), 'GET /employees/e2': () => ({ data: mona }),
+  });
+  render(<App />);
+  const box = await screen.findByRole('combobox', { name: /^Find an employee/ });
+  expect(calls.some((c) => c.key === 'GET /employees')).toBe(false);
+  await userEvent.type(box, 'zzz');
+  expect(await screen.findByText('No employee matches')).toBeInTheDocument();
+  await userEvent.clear(box);
+  await userEvent.type(box, 'EMP');
+  expect(await screen.findByText(/^7 more/)).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('option')).toBeNull();
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+  expect(await screen.findByRole('heading', { name: 'Mona' })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/employees/e2');
+  expect(box).toHaveValue('');
+  await userEvent.type(box, 'EMP');
+  await userEvent.click(await screen.findByRole('option', { name: /Ahmed/ }));
+  expect(await screen.findByRole('heading', { name: 'Ahmed' })).toBeInTheDocument();
 });

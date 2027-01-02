@@ -6,6 +6,7 @@ export const employees = defineStrings(
       title: 'الموظفون', add: 'موظف جديد', myProfile: 'ملفي', code: 'كود الموظف', codeHint: 'يُنشأ تلقائيًا إذا تُرك فارغًا', nationalId: 'الرقم القومي', hireDate: 'تاريخ التعيين', endDate: 'تاريخ انتهاء الخدمة', manager: 'المدير المباشر',
       phone: 'الهاتف', address: 'العنوان', deviceUserId: 'رقم جهاز البصمة', deviceHint: 'رقم المستخدم على جهاز بصمة الفرع', open: 'فتح الملف', back: 'كل الموظفين', document: 'المستند', documentType: 'نوع المستند',
       upload: 'رفع مستند', fileHint: 'PDF أو JPEG أو PNG حتى 5 ميجابايت', download: 'تنزيل', terminate: 'إنهاء الخدمة', terminateBody: 'سيبقى السجل محفوظًا، ويُغلق حساب الموظف.', terminated: 'تم إنهاء الخدمة', headcount: 'عدد الموظفين', employee: 'الموظف', all: 'كل الموظفين',
+      find: 'ابحث عن موظف بالاسم أو الكود أو الهاتف', findNone: 'لا يوجد موظف بهذا البحث', findMore: 'يوجد {{count}} غيرهم. اكتب المزيد للتحديد.', findFailed: 'تعذر البحث. حاول مرة أخرى.',
     },
     profile: {
       overview: 'نظرة عامة', thisMonth: 'هذا الشهر', work: 'العمل', personal: 'البيانات الشخصية', today: 'اليوم', hours: 'مواعيد العمل', penalties: 'كل الجزاءات المعتمدة', missingPapers: 'أوراق ناقصة', leaveLeft: 'المتبقي من الإجازات', changes: 'سجل التعديلات',
@@ -33,6 +34,7 @@ export const employees = defineStrings(
       title: 'Employees', add: 'New employee', myProfile: 'My profile', code: 'Employee code', codeHint: 'Generated when left empty', nationalId: 'National ID', hireDate: 'Hire date', endDate: 'End of service', manager: 'Direct manager',
       phone: 'Phone', address: 'Address', deviceUserId: 'Device number', deviceHint: 'User number on the branch fingerprint device', open: 'Open profile', back: 'All employees', document: 'Document', documentType: 'Document type',
       upload: 'Upload document', fileHint: 'PDF, JPEG, or PNG, up to 5 MB', download: 'Download', terminate: 'End service', terminateBody: 'The record is kept, and the employee’s account is closed.', terminated: 'Service ended', headcount: 'Headcount', employee: 'Employee', all: 'All employees',
+      find: 'Find an employee by name, code, or phone', findNone: 'No employee matches', findMore: '{{count}} more. Type more to narrow them down.', findFailed: 'The search failed. Try again.',
     },
     profile: {
       overview: 'Overview', thisMonth: 'This month', work: 'Work', personal: 'Personal details', today: 'Today', hours: 'Working hours', penalties: 'All approved penalties', missingPapers: 'Missing papers', leaveLeft: 'Leave remaining', changes: 'Changes',

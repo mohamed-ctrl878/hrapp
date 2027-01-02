@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+- A search box at the top of every page finds an employee by name, code, national ID, phone, or device number, and opens their profile.
+- Employee search ignores spelling variants (أحمد and احمد, ة and ه, ى and ي), takes words in any order, and reads Arabic digits.
+
 ## 1.8.0
 - The user photo on the fingerprint device becomes the employee's profile picture, matched by device number, and follows changes made on the device. HR can upload another, remove it, or go back to the device's. A setting turns this off.
 - Pictures show on the profile and in the employee table.
