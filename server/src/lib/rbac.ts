@@ -9,6 +9,8 @@ const HR = 'HR_MANAGER', BRANCH = 'BRANCH_MANAGER', EMPLOYEE = 'EMPLOYEE', ADMIN
 export const PERMISSIONS = {
   'employees.read': { [HR]: 'all', [BRANCH]: 'branch', [EMPLOYEE]: 'self' },
   'employees.write': { [HR]: 'all', [BRANCH]: 'branch' },
+  /** Which papers every employee must have. */
+  'documents.configure': { [HR]: 'all' },
   'org.read': { [HR]: 'all', [BRANCH]: 'branch' },
   'org.write': { [HR]: 'all' },
   /** Branch names only, needed to place users and devices. */

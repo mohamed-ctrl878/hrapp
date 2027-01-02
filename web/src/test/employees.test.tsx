@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { App } from '../App';
@@ -7,7 +7,9 @@ import { list, mockApi, session } from './mock-api';
 const employee = {
   id: 'e1', code: 'EMP-0001', name: 'أحمد', nameEn: 'Ahmed', nationalId: '123', hireDate: '2026-01-01T00:00:00.000Z', terminationDate: null, status: 'ACTIVE', phone: null, email: null, address: null, deviceUserId: '7',
   branchId: 'b1', branch: { id: 'b1', name: 'القاهرة', nameEn: 'Cairo' }, department: null, position: null, grade: null, manager: null,
+  papers: { uploaded: ['t1'], exempt: [], missing: ['t2'] },
 };
+const types = [{ id: 't1', name: 'ID', isRequired: true, isActive: true }, { id: 't2', name: 'Contract', isRequired: true, isActive: true }, { id: 't3', name: 'Insurance', isRequired: false, isActive: true }];
 
 it('registers an employee, offering only departments of the chosen branch', async () => {
   window.history.pushState({}, '', '/employees');
@@ -41,7 +43,8 @@ it('gives an employee their own profile, without management actions', async () =
   mockApi({
     'POST /auth/refresh': () => ({ data: { ...s.data, user: { ...s.data.user, employeeId: 'e1' } } }),
     'GET /employees/e1': () => ({ data: employee }),
-    'GET /employees/e1/documents': () => ({ data: [{ id: 'd', type: 'CONTRACT', fileName: 'c.pdf', createdAt: '2026-01-01' }] }),
+    'GET /document-types': () => list(types),
+    'GET /employees/e1/documents': () => ({ data: [{ id: 'd', type: { id: 't1', name: 'ID' }, fileName: 'c.pdf', createdAt: '2026-01-01' }] }),
   });
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Ahmed' })).toBeInTheDocument();
@@ -50,4 +53,49 @@ it('gives an employee their own profile, without management actions', async () =
   await userEvent.click(screen.getByRole('tab', { name: 'Documents' }));
   expect(await screen.findByText('c.pdf')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Upload document' })).toBeNull();
+  expect(await screen.findByRole('cell', { name: 'Contract' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull();
+});
+
+it('shows who is missing which paper, and uploads it from the table', async () => {
+  window.history.pushState({}, '', '/employees?tab=papers');
+  const done = { ...employee, id: 'e2', code: 'EMP-0002', name: 'منى', nameEn: 'Mona', papers: { uploaded: ['t1'], exempt: ['t2'], missing: [] } };
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'employees.read': 'all', 'employees.write': 'all' }),
+    'GET /employees': (_b, url) => list(url.searchParams.get('papers') === 'missing' ? [employee] : [employee, done]),
+    'GET /document-types': () => list(types), 'GET /branch-options': () => ({ data: [] }),
+    'POST /employees/e1/documents': () => ({ data: {} }),
+  });
+  render(<App />);
+  const row = within((await screen.findByRole('link', { name: 'Ahmed' })).closest('tr')!);
+  await screen.findByRole('columnheader', { name: 'Contract' });
+  expect(screen.queryByRole('columnheader', { name: 'Insurance' })).toBeNull();
+  expect(row.getByText('1 missing')).toBeInTheDocument();
+  expect(within(screen.getByRole('link', { name: 'Mona' }).closest('tr')!).getByText('Not needed')).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText('Papers'), 'missing');
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Mona' })).toBeNull());
+
+  await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await dialog.findByRole('option', { name: 'Contract' });
+  expect(dialog.getByLabelText(/^Document type/)).toHaveValue('t2');
+  await userEvent.upload(dialog.getByLabelText(/^Document \*/), new File(['%PDF'], 'c.pdf', { type: 'application/pdf' }));
+  // jsdom takes a required file input for empty even after an upload, so the click alone would not submit.
+  fireEvent.submit(dialog.getByRole('button', { name: 'Upload' }).closest('form')!);
+  await screen.findByText('Saved');
+  const body = calls.find((c) => c.key === 'POST /employees/e1/documents')!.body as FormData;
+  expect(body.get('typeId')).toBe('t2');
+  expect((body.get('file') as File).name).toBe('c.pdf');
+});
+
+it('exempts one employee from a paper', async () => {
+  window.history.pushState({}, '', '/employees/e1?tab=documents');
+  const calls = mockApi({
+    'POST /auth/refresh': () => session({ 'employees.read': 'all', 'employees.write': 'all' }),
+    'GET /employees/e1': () => ({ data: employee }), 'GET /document-types': () => list(types), 'GET /employees/e1/documents': () => ({ data: [] }),
+    'PUT /employees/e1/document-exemptions/t2': () => ({ data: null }),
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Not needed from this employee' }));
+  await waitFor(() => expect(calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ exempt: true }));
 });

@@ -179,6 +179,7 @@ model Employee {
   manager     Employee?            @relation("Manager", fields: [managerId], references: [id], onDelete: Restrict)
   reports     Employee[]           @relation("Manager")
   documents   EmployeeDocument[]
+  exemptions  DocumentExemption[]
   schedules   ScheduleAssignment[]
   punches     AttendancePunch[]
   days        AttendanceDay[]
@@ -197,27 +198,49 @@ model Employee {
   @@index([departmentId])
 }
 
-enum DocumentType {
-  NATIONAL_ID
-  QUALIFICATION
-  CONTRACT
-  OTHER
+/// A paper kept on file, such as the national ID.
+model DocumentType {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  nameEn     String?
+  /// Whether every employee must have it, unless exempt.
+  isRequired Boolean  @default(true)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  documents  EmployeeDocument[]
+  exemptions DocumentExemption[]
+}
+
+/// A required paper that does not apply to this employee, such as a military certificate.
+model DocumentExemption {
+  employeeId String   @db.Uuid
+  typeId     String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  employee Employee     @relation(fields: [employeeId], references: [id])
+  type     DocumentType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, typeId])
+  @@index([typeId])
 }
 
 model EmployeeDocument {
-  id         String       @id @default(uuid()) @db.Uuid
-  employeeId String       @db.Uuid
-  type       DocumentType
+  id         String   @id @default(uuid()) @db.Uuid
+  employeeId String   @db.Uuid
+  typeId     String   @db.Uuid
   fileName   String
   mimeType   String
   size       Int
   /// Random name inside the upload directory.
-  storedName String       @unique
-  createdAt  DateTime     @default(now())
+  storedName String   @unique
+  createdAt  DateTime @default(now())
 
-  employee Employee @relation(fields: [employeeId], references: [id])
+  employee Employee     @relation(fields: [employeeId], references: [id])
+  type     DocumentType @relation(fields: [typeId], references: [id], onDelete: Restrict)
 
   @@index([employeeId])
+  @@index([typeId])
 }
 
 model Shift {
@@ -296,20 +319,20 @@ enum PunchSource {
 
 /// Raw evidence. Attendance days are calculated from these and can be rebuilt at any time.
 model AttendancePunch {
-  id           String      @id @default(uuid()) @db.Uuid
+  id            String      @id @default(uuid()) @db.Uuid
   /// Null until a device number is linked to an employee.
-  employeeId   String?     @db.Uuid
-  deviceId     String?     @db.Uuid
-  deviceUserId String?
-  timestamp    DateTime    @db.Timestamptz(3)
-  source       PunchSource
+  employeeId    String?     @db.Uuid
+  deviceId      String?     @db.Uuid
+  deviceUserId  String?
+  timestamp     DateTime    @db.Timestamptz(3)
+  source        PunchSource
   /// Required for manual entries.
-  reason       String?
-  createdById  String?     @db.Uuid
-  createdAt    DateTime    @default(now())
+  reason        String?
+  createdById   String?     @db.Uuid
+  createdAt     DateTime    @default(now())
   /// Set when HR leaves a mistaken punch out of the calculation. The record itself stays.
   excludedAt    DateTime?
-  excludedById  String?   @db.Uuid
+  excludedById  String?     @db.Uuid
   excludeReason String?
 
   employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Restrict)
@@ -321,23 +344,23 @@ model AttendancePunch {
 }
 
 model Device {
-  id              String    @id @default(uuid()) @db.Uuid
-  branchId        String    @db.Uuid
-  name            String
-  ip              String
-  port            Int       @default(4370)
-  serialNumber    String?   @unique
-  isActive        Boolean   @default(true)
-  isOnline        Boolean   @default(false)
-  lastSeenAt      DateTime?
-  lastSyncAt      DateTime?
-  lastError       String?
+  id                 String    @id @default(uuid()) @db.Uuid
+  branchId           String    @db.Uuid
+  name               String
+  ip                 String
+  port               Int       @default(4370)
+  serialNumber       String?   @unique
+  isActive           Boolean   @default(true)
+  isOnline           Boolean   @default(false)
+  lastSeenAt         DateTime?
+  lastSyncAt         DateTime?
+  lastError          String?
   /// How far the device clock is ahead (or behind, when negative). Null while it is right.
   clockOffsetMinutes Int?
   /// Set by "sync now", cleared when the sync service finishes a full read.
-  syncRequestedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  syncRequestedAt    DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   branch  Branch            @relation(fields: [branchId], references: [id])
   punches AttendancePunch[]
@@ -561,37 +584,37 @@ model PenaltyRuleStep {
 }
 
 model Penalty {
-  id               String        @id @default(uuid()) @db.Uuid
-  employeeId       String        @db.Uuid
-  penaltyTypeId    String        @db.Uuid
-  date             DateTime      @db.Date
+  id               String            @id @default(uuid()) @db.Uuid
+  employeeId       String            @db.Uuid
+  penaltyTypeId    String            @db.Uuid
+  date             DateTime          @db.Date
   reason           String
   /// Copied from the type, so later catalogue changes do not alter past penalties.
   method           PenaltyMethod
-  value            Decimal       @db.Decimal(10, 2)
-  status           RequestStatus @default(PENDING)
+  value            Decimal           @db.Decimal(10, 2)
+  status           RequestStatus     @default(PENDING)
   /// Null when a rule created it.
-  requestedById    String?       @db.Uuid
+  requestedById    String?           @db.Uuid
   /// Null on a decided penalty means the system decided, so the system may still change it.
-  decidedById      String?       @db.Uuid
+  decidedById      String?           @db.Uuid
   decidedAt        DateTime?
   decisionNote     String?
   /// The next five are set only on penalties that a rule created.
-  ruleId           String?       @db.Uuid
+  ruleId           String?           @db.Uuid
   trigger          ViolationTrigger?
   minutes          Int?
   /// Which time this was within the rule's period.
   occurrence       Int?
   /// Copied from the rule.
-  replacesTime     Boolean       @default(false)
+  replacesTime     Boolean           @default(false)
   attachmentName   String?
   attachmentStored String?
   /// Set when a payroll run that deducted it is locked.
   settledAt        DateTime?
-  createdAt        DateTime      @default(now())
+  createdAt        DateTime          @default(now())
 
-  employee    Employee    @relation(fields: [employeeId], references: [id])
-  penaltyType PenaltyType @relation(fields: [penaltyTypeId], references: [id])
+  employee    Employee     @relation(fields: [employeeId], references: [id])
+  penaltyType PenaltyType  @relation(fields: [penaltyTypeId], references: [id])
   rule        PenaltyRule? @relation(fields: [ruleId], references: [id], onDelete: Restrict)
 
   /// A violation is penalised once, however often the rules run.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+- Employee papers: a table of who has handed in what and who is missing something, with a filter.
+- HR chooses the document types and which are required of everyone. One employee can be exempted from a paper.
+
 ## 1.5.1
 A fingerprint device with an empty memory shows as connected, not offline.
 

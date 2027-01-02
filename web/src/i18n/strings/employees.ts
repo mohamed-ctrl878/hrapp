@@ -5,32 +5,40 @@ export const employees = defineStrings(
     employees: {
       title: 'الموظفون', add: 'موظف جديد', myProfile: 'ملفي', code: 'كود الموظف', codeHint: 'يُنشأ تلقائيًا إذا تُرك فارغًا', nationalId: 'الرقم القومي', hireDate: 'تاريخ التعيين', endDate: 'تاريخ انتهاء الخدمة', manager: 'المدير المباشر',
       phone: 'الهاتف', address: 'العنوان', deviceUserId: 'رقم جهاز البصمة', deviceHint: 'رقم المستخدم على جهاز بصمة الفرع', open: 'فتح الملف', back: 'كل الموظفين', details: 'البيانات', documents: 'المستندات', document: 'المستند', documentType: 'نوع المستند',
-      upload: 'رفع مستند', fileHint: 'PDF أو JPEG أو PNG حتى 5 ميجابايت', download: 'تنزيل', terminate: 'إنهاء الخدمة', terminateBody: 'سيبقى السجل محفوظًا، ويُغلق حساب الموظف.', terminated: 'تم إنهاء الخدمة', headcount: 'عدد الموظفين', employee: 'الموظف',
+      upload: 'رفع مستند', fileHint: 'PDF أو JPEG أو PNG حتى 5 ميجابايت', download: 'تنزيل', terminate: 'إنهاء الخدمة', terminateBody: 'سيبقى السجل محفوظًا، ويُغلق حساب الموظف.', terminated: 'تم إنهاء الخدمة', headcount: 'عدد الموظفين', employee: 'الموظف', all: 'كل الموظفين',
+    },
+    papers: {
+      title: 'متابعة الأوراق', state: 'الأوراق', complete: 'مكتملة', incomplete: 'ناقصة', missingCount: 'ناقص {{count}}', required: 'الأوراق المطلوبة', files: 'كل الملفات', upload: 'رفع',
+      uploaded: 'موجودة', missing: 'ناقصة', exempt: 'لا تلزمه', notNeeded: 'لا تلزم هذا الموظف', needAgain: 'اجعلها مطلوبة',
+      types: 'أنواع الأوراق', addType: 'نوع جديد', typesIntro: 'حدد الأوراق المطلوبة من كل موظف. الورقة الاختيارية يمكن رفعها، لكنها لا تُحسب ناقصة.', requirement: 'الإلزام', isRequired: 'مطلوبة', optional: 'اختيارية', requiredOfAll: 'مطلوبة من كل موظف',
     },
     users: { employeeCode: 'كود الموظف' },
     enums: {
       employeeStatus: { ACTIVE: 'نشط', SUSPENDED: 'موقوف', ON_LEAVE: 'في إجازة', TERMINATED: 'منتهي الخدمة' },
-      documentType: { NATIONAL_ID: 'البطاقة', QUALIFICATION: 'المؤهل', CONTRACT: 'العقد', OTHER: 'أخرى' },
     },
     errors: {
       OTHER_BRANCH: 'السجل يخص فرعًا آخر', DEPARTMENT_MISMATCH: 'القسم يتبع فرعًا آخر', MANAGER_LOOP: 'لا يمكن أن يكون الموظف مديرًا لنفسه، مباشرة أو عبر آخرين', MANAGER_UNKNOWN: 'المدير غير موجود', ALREADY_TERMINATED: 'خدمة الموظف منتهية بالفعل',
-      TERMINATION_BEFORE_HIRE: 'تاريخ الانتهاء قبل تاريخ التعيين', FILE_REQUIRED: 'اختر ملفًا', FILE_TYPE: 'الملفات المقبولة: PDF وJPEG وPNG', FILE_TOO_LARGE: 'الملف كبير جدًا', EMPLOYEE_REQUIRED: 'حساب الموظف يحتاج إلى كود موظف', EMPLOYEE_CODE_UNKNOWN: 'لا يوجد موظف بهذا الكود',
+      TERMINATION_BEFORE_HIRE: 'تاريخ الانتهاء قبل تاريخ التعيين', DOCUMENT_TYPE_UNAVAILABLE: 'نوع الورقة موقوف', FILE_REQUIRED: 'اختر ملفًا', FILE_TYPE: 'الملفات المقبولة: PDF وJPEG وPNG', FILE_TOO_LARGE: 'الملف كبير جدًا', EMPLOYEE_REQUIRED: 'حساب الموظف يحتاج إلى كود موظف', EMPLOYEE_CODE_UNKNOWN: 'لا يوجد موظف بهذا الكود',
     },
   },
   {
     employees: {
       title: 'Employees', add: 'New employee', myProfile: 'My profile', code: 'Employee code', codeHint: 'Generated when left empty', nationalId: 'National ID', hireDate: 'Hire date', endDate: 'End of service', manager: 'Direct manager',
       phone: 'Phone', address: 'Address', deviceUserId: 'Device number', deviceHint: 'User number on the branch fingerprint device', open: 'Open profile', back: 'All employees', details: 'Details', documents: 'Documents', document: 'Document', documentType: 'Document type',
-      upload: 'Upload document', fileHint: 'PDF, JPEG, or PNG, up to 5 MB', download: 'Download', terminate: 'End service', terminateBody: 'The record is kept, and the employee’s account is closed.', terminated: 'Service ended', headcount: 'Headcount', employee: 'Employee',
+      upload: 'Upload document', fileHint: 'PDF, JPEG, or PNG, up to 5 MB', download: 'Download', terminate: 'End service', terminateBody: 'The record is kept, and the employee’s account is closed.', terminated: 'Service ended', headcount: 'Headcount', employee: 'Employee', all: 'All employees',
+    },
+    papers: {
+      title: 'Papers', state: 'Papers', complete: 'Complete', incomplete: 'Incomplete', missingCount: '{{count}} missing', required: 'Required papers', files: 'All files', upload: 'Upload',
+      uploaded: 'On file', missing: 'Missing', exempt: 'Not needed', notNeeded: 'Not needed from this employee', needAgain: 'Require it',
+      types: 'Document types', addType: 'New type', typesIntro: 'Choose the papers every employee must hand in. An optional paper can be uploaded, but never counts as missing.', requirement: 'Requirement', isRequired: 'Required', optional: 'Optional', requiredOfAll: 'Required of every employee',
     },
     users: { employeeCode: 'Employee code' },
     enums: {
       employeeStatus: { ACTIVE: 'Active', SUSPENDED: 'Suspended', ON_LEAVE: 'On leave', TERMINATED: 'Left' },
-      documentType: { NATIONAL_ID: 'National ID', QUALIFICATION: 'Qualification', CONTRACT: 'Contract', OTHER: 'Other' },
     },
     errors: {
       OTHER_BRANCH: 'This record belongs to another branch', DEPARTMENT_MISMATCH: 'The department belongs to another branch', MANAGER_LOOP: 'An employee cannot report to themselves, directly or through others', MANAGER_UNKNOWN: 'The manager does not exist', ALREADY_TERMINATED: 'This employee has already left',
-      TERMINATION_BEFORE_HIRE: 'The end date is before the hire date', FILE_REQUIRED: 'Choose a file', FILE_TYPE: 'Accepted files: PDF, JPEG, and PNG', FILE_TOO_LARGE: 'The file is too large', EMPLOYEE_REQUIRED: 'An employee account needs an employee code', EMPLOYEE_CODE_UNKNOWN: 'No employee has this code',
+      TERMINATION_BEFORE_HIRE: 'The end date is before the hire date', DOCUMENT_TYPE_UNAVAILABLE: 'This document type is switched off', FILE_REQUIRED: 'Choose a file', FILE_TYPE: 'Accepted files: PDF, JPEG, and PNG', FILE_TOO_LARGE: 'The file is too large', EMPLOYEE_REQUIRED: 'An employee account needs an employee code', EMPLOYEE_CODE_UNKNOWN: 'No employee has this code',
     },
   },
 );

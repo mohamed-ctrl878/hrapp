@@ -1,4 +1,4 @@
-import { DocumentType, type Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
@@ -10,6 +10,7 @@ import { assertBranch, employeeScope, findEmployee } from '../../lib/scope.js';
 import { removeFile, sendFile, storeFile, upload } from '../../lib/uploads.js';
 import { authorize } from '../../middleware/auth.js';
 import { attachUnmatched } from '../devices/service.js';
+import { papersInclude, papersWhere, withPapers } from './papers.js';
 import { employeeQuery, employeeSchema } from './schemas.js';
 import { checkLinks, createEmployee, employeeInclude, headcount } from './service.js';
 
@@ -25,13 +26,14 @@ export const employeeRoutes = () => {
         q.search
           ? { OR: (['name', 'nameEn', 'code', 'nationalId', 'phone'] as const).map((f) => ({ [f]: { contains: q.search, mode: 'insensitive' } })) }
           : {},
+        await papersWhere(q.papers),
       ],
     };
     const [rows, total] = await Promise.all([
-      prisma.employee.findMany({ where, include: employeeInclude, orderBy: { name: 'asc' }, ...toSkipTake(q) }),
+      prisma.employee.findMany({ where, include: { ...employeeInclude, ...papersInclude }, orderBy: { name: 'asc' }, ...toSkipTake(q) }),
       prisma.employee.count({ where }),
     ]);
-    res.json(paged(rows, total, q));
+    res.json(paged(await withPapers(rows), total, q));
   });
 
   router.get('/count', authorize('employees.read'), async (req, res) => {
@@ -40,7 +42,8 @@ export const employeeRoutes = () => {
 
   router.get('/:id', authorize('employees.read'), async (req, res) => {
     const { id } = await findEmployee(req, idParam(req.params));
-    res.json({ data: await prisma.employee.findUniqueOrThrow({ where: { id }, include: employeeInclude }) });
+    const employee = await prisma.employee.findUniqueOrThrow({ where: { id }, include: { ...employeeInclude, ...papersInclude } });
+    res.json({ data: (await withPapers([employee]))[0] });
   });
 
   router.post('/', authorize('employees.write'), async (req, res) => {
@@ -88,7 +91,7 @@ export const employeeRoutes = () => {
     res.status(204).end();
   });
 
-  const documentSelect = { id: true, type: true, fileName: true, mimeType: true, size: true, createdAt: true } as const;
+  const documentSelect = { id: true, type: { select: { id: true, name: true, nameEn: true } }, fileName: true, mimeType: true, size: true, createdAt: true } as const;
   const findDocument = async (employeeId: string, id: string) => {
     const doc = await prisma.employeeDocument.findFirst({ where: { id, employeeId } });
     if (!doc) throw notFound('Document');
@@ -102,10 +105,12 @@ export const employeeRoutes = () => {
 
   router.post('/:id/documents', authorize('employees.write'), upload, async (req, res) => {
     const { id } = await findEmployee(req, idParam(req.params));
-    const { type } = z.object({ type: z.enum(DocumentType) }).parse(req.body);
+    const { typeId } = z.object({ typeId: z.uuid() }).parse(req.body);
+    const type = await prisma.documentType.findUnique({ where: { id: typeId } });
+    if (!type?.isActive) throw badRequest('DOCUMENT_TYPE_UNAVAILABLE', 'This document type is not available');
     const stored = await storeFile(req.file);
     const doc = await prisma.$transaction(async (tx) => {
-      const created = await tx.employeeDocument.create({ data: { employeeId: id, type, ...stored }, select: documentSelect });
+      const created = await tx.employeeDocument.create({ data: { employeeId: id, typeId, ...stored }, select: documentSelect });
       await audit(tx, req, { action: 'UPLOAD', entity: 'EmployeeDocument', entityId: created.id, after: created });
       return created;
     });
@@ -125,6 +130,19 @@ export const employeeRoutes = () => {
       await audit(tx, req, { action: 'DELETE', entity: 'EmployeeDocument', entityId: doc.id, before: doc });
     });
     await removeFile(doc.storedName);
+    res.status(204).end();
+  });
+
+  /** Marks a required paper as not needed from this employee, or needed again. */
+  router.put('/:id/document-exemptions/:typeId', authorize('employees.write'), async (req, res) => {
+    const { id } = await findEmployee(req, idParam(req.params));
+    const typeId = idParam(req.params, 'typeId');
+    const { exempt } = z.object({ exempt: z.boolean() }).parse(req.body);
+    const key = { employeeId: id, typeId };
+    await prisma.$transaction(async (tx) => {
+      const { count } = exempt ? await tx.documentExemption.createMany({ data: [key], skipDuplicates: true }) : await tx.documentExemption.deleteMany({ where: key });
+      if (count) await audit(tx, req, { action: exempt ? 'CREATE' : 'DELETE', entity: 'DocumentExemption', entityId: id, [exempt ? 'after' : 'before']: key });
+    });
     res.status(204).end();
   });
 
