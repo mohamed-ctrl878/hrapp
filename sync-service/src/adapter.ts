@@ -29,6 +29,11 @@ export const decodeClock = (reply: Buffer): string | null => {
   return `${n + 2000}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}:${pad(s)}`;
 };
 
+const CMD_GET_SIZES = 50;
+/** True only when the device says plainly that it has room for records and holds none. */
+export const isEmptyMemory = (reply: Buffer): boolean =>
+  reply.length >= 76 && reply.readUInt16LE(0) === REPLY_OK && reply.readUInt32LE(72) > 0 && reply.readUInt32LE(40) === 0;
+
 interface ZkClient {
   createSocket(): Promise<void>;
   getAttendances(): Promise<{ data: { deviceUserId: string | number; recordTime: Date }[]; err?: unknown }>;
@@ -97,6 +102,8 @@ export class ZkAdapter implements DeviceAdapter {
       // of a long transfer with a reply that would be taken for the answer.
       const clock = await client.executeCmd?.(CMD_GET_TIME, '').then(decodeClock).catch(() => null);
       if (clock) onClock?.(clock);
+      // With nothing to read, a device answers with an error, which looks the same as a fault.
+      if (await client.executeCmd?.(CMD_GET_SIZES, '').then(isEmptyMemory).catch(() => false)) return [];
       const { data, err } = await client.getAttendances();
       // A partial read comes back with both data and an error. Retrying is safer than trusting it.
       if (err) throw err;
